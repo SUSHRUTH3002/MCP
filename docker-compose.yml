@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15
+    container_name: trip_postgres
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: password123
+      POSTGRES_DB: trip_db
+      TZ: "Asia/Kolkata"                  # <-- FIXED time zone
+      PGTZ: "Asia/Kolkata"                # <-- Some tools check PGT
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./data/postgres_init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - trip_network
+
+  neo4j:
+    image: neo4j:5.14.0
+    container_name: trip_neo4j
+    ports:
+      - "7474:7474"  # HTTP
+      - "7687:7687"  # Bolt
+    environment:
+      - NEO4J_AUTH=neo4j/password123
+      - NEO4J_PLUGINS=["apoc"]
+      - NEO4J_dbms_memory_heap_initial__size=512m
+      - NEO4J_dbms_memory_heap_max__size=2G
+    volumes:
+      - neo4j_data:/data
+      - neo4j_logs:/logs
+    networks:
+      - trip_network
+
+networks:
+  trip_network:
+    driver: bridge
+
+volumes:
+  neo4j_data:
+  neo4j_logs:
+  redis_data:

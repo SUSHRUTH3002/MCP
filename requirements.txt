@@ -1,0 +1,7 @@
+mcp
+psycopg2-binary
+neo4j
+python-dotenv
+openai
+httpx
+google-generativeai
