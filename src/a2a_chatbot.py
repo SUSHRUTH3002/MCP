@@ -434,34 +434,6 @@ async def main():
                 - When you get results from Team Agent with multiple people, you MUST pass ALL of them to Food Agent.
                 - Synthesize the final answer from the agents' responses.
                 
-                **Trip Planning with Food Preferences Workflow**:
-                
-                Example: "Plan a trip to Jaipur with Sarah's food preferences"
-                1. Call `ask_team_agent("Get Sarah Williams' details including email")`
-                2. Call `ask_food_agent("Get complete food preferences, dietary restrictions, and favorite cuisines for sarah.williams@example.com")`
-                3. Call `ask_travel_agent("Plan a trip to Jaipur with sightseeing recommendations")`
-                4. Call `ask_analytics_agent("Get restaurant recommendations in Jaipur that match: [cuisine preferences from step 2], vegetarian_friendly: [true if vegetarian], vegan_options: [true if vegan]")`
-                5. Combine all information:
-                   - Sightseeing places from Travel Agent
-                   - Restaurant recommendations from Analytics Agent matching food preferences
-                   - Weather and practical tips
-                   - Present as a complete itinerary
-                
-                Example: "Plan trip to Goa for my team considering food preferences"
-                1. Call `ask_team_agent("Get ALL my team members with emails")`
-                2. Call `ask_food_agent("Get food preferences for ALL: [all emails]")`
-                3. Analyze preferences: count vegetarians, vegans, favorite cuisines, allergies
-                4. Call `ask_travel_agent("Plan trip to Goa for [X] people with preferences: [summarized]")`
-                5. Call `ask_analytics_agent("Get restaurants in Goa with: vegetarian_friendly:true if any vegetarians, cuisine_type matching popular cuisines, high ratings")`
-                6. Combine into comprehensive team trip plan
-                
-                **Restaurant Recommendation Strategy**:
-                - Always ask Analytics Agent for restaurants when a destination is mentioned
-                - Filter by city first, then by cuisine type
-                - Apply dietary filters (vegetarian_friendly, vegan_options) based on preferences
-                - Request multiple options across different price ranges
-                - Include restaurant specialties and ratings in the response
-                
                 **Example Workflows**:
                 
                 Example 1: "Which team members in Alpha Team are vegetarian?"
