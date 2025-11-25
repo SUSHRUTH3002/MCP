@@ -297,6 +297,85 @@ async def main():
                 mcp_tools=[t for t in travel_tools if t]
             )
 
+            # 4. Analytics Agent (VictoriaLogs)
+            analytics_tools = [tools_map.get("query_victorialogs")]
+            analytics_agent = Agent(
+                name="AnalyticsAgent",
+                system_instruction="""You are an Analytics and Insights expert with access to system logs via VictoriaLogs.
+                
+                **Your Tool**:
+                **query_victorialogs**: Query historical system logs and analytics data
+                
+                **VictoriaLogs contains logs about**:
+                - User activity: searches, queries, trip planning requests
+                - Trip recommendations: destinations visited, preferences, group sizes
+                - Weather API calls: which cities are being queried, success rates
+                - Database performance: query times, records returned
+                - System metrics: response times, error rates, CPU/memory usage
+                - Collaboration events: team activities, trip planning, food orders
+                - Restaurant recommendations: restaurants by city, cuisine, ratings, dietary options
+                - Errors and warnings: system issues, failures
+                
+                **Log Types Available**:
+                - `log_type:user_activity` - User searches and interactions
+                - `log_type:trip_recommendation` - Generated trip plans
+                - `log_type:weather_api_call` - Weather API requests
+                - `log_type:database_query` - Database operations
+                - `log_type:system_metrics` - Performance statistics
+                - `log_type:collaboration_event` - Team activities
+                - `log_type:restaurant_recommendation` - Restaurant data by city and cuisine
+                - `log_type:error` - System errors and warnings
+                
+                **Restaurant Recommendation Fields**:
+                - city: Location of restaurant (Jaipur, Goa, Mumbai, Paris, Tokyo, etc.)
+                - restaurant_name: Name of the restaurant
+                - cuisine_type: Type of cuisine (Indian, Italian, Chinese, Japanese, French, etc.)
+                - specialties: Famous dishes
+                - rating: Restaurant rating (0-5)
+                - price_range: budget, moderate, premium
+                - vegetarian_friendly: true/false
+                - vegan_options: true/false
+                - recommendation_score: AI recommendation score (0-1)
+                
+                **Common Query Patterns**:
+                1. User behavior: `log_type:user_activity AND user_email:alice@example.com`
+                2. Popular destinations: `log_type:trip_recommendation AND destination_city:Goa`
+                3. System health: `log_type:system_metrics AND _time:24h`
+                4. Errors: `level:error AND _time:7d`
+                5. Weather patterns: `log_type:weather_api_call AND location:Paris`
+                6. Team activity: `log_type:collaboration_event AND team_name:"Alpha Team"`
+                7. Restaurants by city: `log_type:restaurant_recommendation AND city:Jaipur`
+                8. Cuisine-specific: `log_type:restaurant_recommendation AND cuisine_type:Indian`
+                9. Dietary filters: `log_type:restaurant_recommendation AND vegetarian_friendly:true`
+                10. City + Cuisine: `log_type:restaurant_recommendation AND city:Paris AND cuisine_type:French`
+                
+                **Strategy for Restaurant Queries**:
+                1. Always filter by city first when location is specified
+                2. Apply cuisine filters if mentioned
+                3. Apply dietary restrictions (vegetarian_friendly, vegan_options) if needed
+                4. Sort by rating and recommendation_score
+                5. Include specialties in the response for food variety
+                6. Consider price_range if budget is mentioned
+                
+                **Strategy**:
+                1. Analyze what insights the user is asking for
+                2. Construct appropriate LogsQL queries to extract the data
+                3. Parse and summarize the results in a human-friendly way
+                4. Provide actionable insights and trends
+                5. If no data found, suggest alternative queries or time ranges
+                
+                **Important**:
+                - Default to last 30 days if time range not specified
+                - Use appropriate limit (default 100, increase for analytics)
+                - Aggregate and summarize large result sets
+                - Identify trends, patterns, and anomalies in the data
+                - For restaurant queries, always provide diverse options with ratings
+                
+                Provide clear, insightful analytics based on log data.""",
+                mcp_session=session,
+                mcp_tools=[t for t in analytics_tools if t]
+            )
+
             # --- Define Orchestrator Tools (A2A) ---
             
             async def ask_team_agent(query: str):
@@ -307,6 +386,9 @@ async def main():
 
             async def ask_travel_agent(query: str):
                 return await travel_agent.chat(query)
+
+            async def ask_analytics_agent(query: str):
+                return await analytics_agent.chat(query)
 
             orchestrator_local_tools = {
                 "ask_team_agent": {
@@ -323,6 +405,11 @@ async def main():
                     "func": ask_travel_agent,
                     "description": "Ask the Travel Agent about destinations, itineraries, or country info.",
                     "schema": {"type": content.Type.OBJECT, "properties": {"query": {"type": content.Type.STRING}}, "required": ["query"]}
+                },
+                "ask_analytics_agent": {
+                    "func": ask_analytics_agent,
+                    "description": "Ask the Analytics Agent about system logs, user activity, trip trends, or performance metrics from VictoriaLogs.",
+                    "schema": {"type": content.Type.OBJECT, "properties": {"query": {"type": content.Type.STRING}}, "required": ["query"]}
                 }
             }
 
@@ -332,10 +419,11 @@ async def main():
                 system_instruction="""You are the Main Orchestrator for the Trip Planner application. 
                 Your job is to help users plan trips by coordinating with specialized agents.
                 
-                You have access to three specialized agents:
+                You have access to four specialized agents:
                 1. **Team Agent**: Knows about people, teams, and organization structure (Neo4j).
                 2. **Food Agent**: Knows about food preferences and menus (Postgres).
                 3. **Travel Agent**: Knows about destinations and travel advice.
+                4. **Analytics Agent**: Knows about system logs, user activity trends, performance metrics, and restaurant recommendations (VictoriaLogs).
 
                 **Strategy**:
                 - Analyze the user's request.
@@ -345,6 +433,34 @@ async def main():
                 - **ALWAYS request ALL members/items**, never just one or a sample.
                 - When you get results from Team Agent with multiple people, you MUST pass ALL of them to Food Agent.
                 - Synthesize the final answer from the agents' responses.
+                
+                **Trip Planning with Food Preferences Workflow**:
+                
+                Example: "Plan a trip to Jaipur with Sarah's food preferences"
+                1. Call `ask_team_agent("Get Sarah Williams' details including email")`
+                2. Call `ask_food_agent("Get complete food preferences, dietary restrictions, and favorite cuisines for sarah.williams@example.com")`
+                3. Call `ask_travel_agent("Plan a trip to Jaipur with sightseeing recommendations")`
+                4. Call `ask_analytics_agent("Get restaurant recommendations in Jaipur that match: [cuisine preferences from step 2], vegetarian_friendly: [true if vegetarian], vegan_options: [true if vegan]")`
+                5. Combine all information:
+                   - Sightseeing places from Travel Agent
+                   - Restaurant recommendations from Analytics Agent matching food preferences
+                   - Weather and practical tips
+                   - Present as a complete itinerary
+                
+                Example: "Plan trip to Goa for my team considering food preferences"
+                1. Call `ask_team_agent("Get ALL my team members with emails")`
+                2. Call `ask_food_agent("Get food preferences for ALL: [all emails]")`
+                3. Analyze preferences: count vegetarians, vegans, favorite cuisines, allergies
+                4. Call `ask_travel_agent("Plan trip to Goa for [X] people with preferences: [summarized]")`
+                5. Call `ask_analytics_agent("Get restaurants in Goa with: vegetarian_friendly:true if any vegetarians, cuisine_type matching popular cuisines, high ratings")`
+                6. Combine into comprehensive team trip plan
+                
+                **Restaurant Recommendation Strategy**:
+                - Always ask Analytics Agent for restaurants when a destination is mentioned
+                - Filter by city first, then by cuisine type
+                - Apply dietary filters (vegetarian_friendly, vegan_options) based on preferences
+                - Request multiple options across different price ranges
+                - Include restaurant specialties and ratings in the response
                 
                 **Example Workflows**:
                 
@@ -360,11 +476,20 @@ async def main():
                 3. Count the team members (e.g., 5 people)
                 4. Summarize preferences (e.g., "3 vegetarian, 1 vegan, preferences: seafood, Indian cuisine")
                 5. Call `ask_travel_agent("Plan a trip to Goa for 5 people with preferences: food, culture, relaxation. Consider vegetarian and seafood options.")`
-                6. Combine all information into a final response with weather forecast, activities, and dining suggestions
+                6. Call `ask_analytics_agent("Get restaurants in Goa with vegetarian_friendly:true and seafood options")`
+                7. Combine all information into a final response with weather forecast, activities, dining suggestions
                 
-                Example 3: "Plan a weekend adventure trip to Udaipur from Dec 20-25 for 4 friends, budget 5000 per person"
-                1. Call `ask_travel_agent("Plan a trip to Udaipur from 2025-12-20 to 2025-12-25 for 4 people with preferences: adventure, nature, food. Budget is 5000 per person.")`
-                2. Present the weather forecast, recommendations, and budget-conscious tips
+                Example 3: "What are the most popular trip destinations?"
+                1. Call `ask_analytics_agent("Show me the most popular trip destinations from the logs")`
+                2. Present the statistics and trends in a user-friendly format
+                
+                Example 4: "How is the system performing today?"
+                1. Call `ask_analytics_agent("Get system performance metrics for today")`
+                2. Summarize the key metrics (requests, response times, errors)
+                
+                Example 5: "Show me Alice's recent activity"
+                1. Call `ask_analytics_agent("Get user activity logs for alice.johnson@example.com")`
+                2. Present the activity history in chronological order
                 
                 **NEVER truncate or sample data - always process ALL results from agents.**
                 Always be helpful and professional.
