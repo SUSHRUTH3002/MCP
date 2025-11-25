@@ -34,6 +34,19 @@ services:
     networks:
       - trip_network
 
+  victorialogs:
+    image: victoriametrics/victoria-logs:latest
+    container_name: trip_victorialogs
+    ports:
+      - "9428:9428"  # HTTP API
+    volumes:
+      - victorialogs_data:/victoria-logs-data
+    command:
+      - "-storageDataPath=/victoria-logs-data"
+      - "-httpListenAddr=:9428"
+    networks:
+      - trip_network
+
 networks:
   trip_network:
     driver: bridge
@@ -42,3 +55,4 @@ volumes:
   neo4j_data:
   neo4j_logs:
   redis_data:
+  victorialogs_data:

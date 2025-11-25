@@ -405,6 +405,125 @@ def get_country_info(country_name: str) -> dict:
     except Exception as e:
         return {"error": f"Failed to fetch country info: {str(e)}"}
 
+@mcp.tool()
+def query_victorialogs(
+    query: str,
+    start_time: str = None,
+    end_time: str = None,
+    limit: int = 100
+) -> str:
+    """
+    Query VictoriaLogs for system logs and analytics.
+    
+    VictoriaLogs contains historical data about:
+    - User activity (searches, queries, trip planning requests)
+    - Trip recommendations generated (destinations, preferences, travelers)
+    - Weather API calls and responses
+    - Database query performance (Neo4j and Postgres)
+    - System performance metrics (response times, error rates)
+    - Team collaboration events (trip planning, food orders, meetings)
+    - Restaurant recommendations (by city, cuisine, ratings, dietary options)
+    - Error and warning logs
+    
+    Args:
+        query: LogsQL query string. Examples:
+            - '_time:5m' - logs from last 5 minutes
+            - 'log_type:user_activity' - all user activity logs
+            - 'destination_city:Goa' - logs about Goa trips
+            - 'level:error' - all error logs
+            - 'service:trip_planner_travel_agent AND success:true' - successful travel agent queries
+            - 'user_email:alice.johnson@example.com' - logs for specific user
+            - 'log_type:restaurant_recommendation AND city:Jaipur' - restaurants in Jaipur
+            - 'log_type:restaurant_recommendation AND cuisine_type:Indian AND vegetarian_friendly:true' - vegetarian Indian restaurants
+            
+        start_time: ISO timestamp for start of time range (optional)
+        end_time: ISO timestamp for end of time range (optional)
+        limit: Maximum number of log entries to return (default: 100)
+    
+    Common log types:
+    - user_activity: User searches and interactions
+    - trip_recommendation: Generated trip plans
+    - weather_api_call: Weather API requests
+    - database_query: Database operations
+    - system_metrics: Performance statistics
+    - collaboration_event: Team activities
+    - restaurant_recommendation: Restaurant data by city and cuisine
+    - error: System errors and warnings
+    
+    Restaurant recommendation fields:
+    - city: Location (Jaipur, Goa, Mumbai, Paris, Tokyo, etc.)
+    - restaurant_name: Name of restaurant
+    - cuisine_type: Indian, Italian, Chinese, Japanese, French, etc.
+    - specialties: Famous dishes
+    - rating: 0-5 rating
+    - price_range: budget, moderate, premium
+    - vegetarian_friendly: true/false
+    - vegan_options: true/false
+    - recommendation_score: 0-1 AI score
+    
+    Returns:
+        JSON string with matching log entries
+    """
+    import json
+    
+    try:
+        # Build VictoriaLogs query URL
+        base_url = "http://localhost:9428/select/logsql/query"
+        
+        # Construct the full query
+        params = {
+            "query": query,
+            "limit": limit
+        }
+        
+        if start_time:
+            params["start"] = start_time
+        if end_time:
+            params["end"] = end_time
+        
+        with httpx.Client(timeout=10.0) as client:
+            response = client.get(base_url, params=params)
+            
+            if response.status_code == 200:
+                # VictoriaLogs returns newline-delimited JSON (NDJSON)
+                # Each line is a separate JSON object
+                logs = []
+                for line in response.text.strip().split('\n'):
+                    if line:
+                        try:
+                            logs.append(json.loads(line))
+                        except json.JSONDecodeError:
+                            continue
+                
+                return json.dumps({
+                    "success": True,
+                    "total_results": len(logs),
+                    "logs": logs,
+                    "query": query
+                }, indent=2)
+            elif response.status_code == 404:
+                return json.dumps({
+                    "success": False,
+                    "error": "VictoriaLogs endpoint not found",
+                    "message": "Make sure VictoriaLogs is running on localhost:9428",
+                    "query": query
+                }, indent=2)
+            else:
+                return json.dumps({
+                    "success": False,
+                    "error": f"VictoriaLogs query failed: {response.status_code}",
+                    "message": response.text,
+                    "query": query
+                }, indent=2)
+                
+    except Exception as e:
+        return json.dumps({
+            "success": False,
+            "error": f"Failed to query VictoriaLogs: {str(e)}",
+            "message": "Ensure VictoriaLogs container is running: docker-compose up -d victorialogs",
+            "query": query
+        }, indent=2)
+
 if __name__ == "__main__":
     # This runs the server over stdio by default
     mcp.run()

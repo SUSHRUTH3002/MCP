@@ -14,7 +14,10 @@ This is a Proof of Concept for a Trip Planner application using the Model Contex
     ```bash
     docker-compose up -d
     ```
-    This will start Postgres (port 5432) and Neo4j (ports 7474, 7687).
+    This will start:
+    - Postgres (port 5432) - Food preferences and trip data
+    - Neo4j (ports 7474, 7687) - Employee organizational graph
+    - VictoriaLogs (port 9428) - System logs and analytics
 
 2.  **Create Virtual Environment**:
     ```bash
@@ -46,6 +49,12 @@ This is a Proof of Concept for a Trip Planner application using the Model Contex
     The Postgres data is seeded automatically. For Neo4j, run this script once:
     ```bash
     python src/db_utils.py
+    ```
+
+6.  **Seed VictoriaLogs Data (Optional)**:
+    Populate VictoriaLogs with 30 days of historical system logs:
+    ```bash
+    python data/victorialogs_init.py
     ```
 
 ## Running the Application
@@ -95,6 +104,27 @@ Run the advanced multi-agent system where an Orchestrator coordinates with speci
 
 The A2A chatbot is **fully functional** and provides the most advanced trip planning experience with multi-agent collaboration.
 
+### Option 5: Web Application 🌐 **NEW & INTERACTIVE**
+Run the beautiful web interface with real-time agent visualization:
+
+1.  Ensure all services are running: `docker-compose up -d`
+2.  Ensure `.env` has your API keys
+3.  Start the web server:
+    ```bash
+    python src/web_app.py
+    ```
+4.  Open browser to: `http://localhost:5000`
+
+**Features:**
+- 🎨 **Modern UI**: Beautiful dark-themed chat interface
+- ⚡ **Real-time Updates**: Watch agents work and see tool calls live
+- 📊 **Progress Visualization**: See decision-making process unfold
+- 💡 **Quick Suggestions**: Pre-built queries to get started
+- 📱 **Responsive Design**: Works on desktop, tablet, and mobile
+- 🔄 **Message History**: All conversations persist in the session
+
+See `WEB_APP_GUIDE.md` for detailed documentation.
+
 ## How it Works
 
 ### Core Components
@@ -104,6 +134,7 @@ The A2A chatbot is **fully functional** and provides the most advanced trip plan
     *   `run_sql_query`: Execute raw SQL queries against Postgres (food preferences, trip data).
     *   `get_trip_recommendations`: Get comprehensive travel recommendations with real-time weather data, customizable preferences, dates, group size, and budget.
     *   `get_country_info`: Get country information (currency, languages) from RestCountries API.
+    *   `query_victorialogs`: Query system logs and analytics from VictoriaLogs.
 
 2.  **`src/orchestrator.py`**: Basic orchestrator with simulated agent workflow (no API key needed).
 
@@ -112,6 +143,7 @@ The A2A chatbot is **fully functional** and provides the most advanced trip plan
     *   **Team Agent**: Handles employee data queries using Neo4j graph database
     *   **Food Agent**: Manages food preferences and dietary requirements from Postgres
     *   **Travel Agent**: Provides comprehensive trip planning with weather and location data
+    *   **Analytics Agent**: Queries system logs and provides insights from VictoriaLogs
     *   **Intelligent Routing**: Uses Gemini AI to determine which agents are needed for each query
     *   **Context Aware**: Maintains conversation history and builds on previous interactions
     *   **Parallel Execution**: Multiple agents can work simultaneously for complex queries
@@ -127,9 +159,12 @@ The A2A chatbot is **fully functional** and provides the most advanced trip plan
     *   `orchestrator.py`: Basic orchestrator with simulated workflow.
     *   `db_utils.py`: Database connection helpers.
     *   **`a2a_chatbot.py`**: **Advanced multi-agent chatbot system** ✨ (Fully functional)
+    *   **`web_app.py`**: **Web application with interactive UI** 🌐 (NEW!)
     *   `chatbot.py`: Single-agent chatbot for basic use.
 *   `test_trip_recommendations.py`: Test script for trip recommendations tool.
 *   `TRIP_RECOMMENDATIONS_GUIDE.md`: Comprehensive guide for using trip recommendations.
+*   `VICTORIALOGS_GUIDE.md`: Complete guide for VictoriaLogs integration and analytics.
+*   `WEB_APP_GUIDE.md`: Complete guide for the web application with screenshots and examples.
 *   `ARCHITECTURE.md`: Detailed system architecture documentation.
 *   `AGENT_UPDATES.md`: Agent implementation updates and changes.
 *   `.env.example`: Template for environment variables.
@@ -158,6 +193,10 @@ The `get_trip_recommendations` tool now fetches live weather data from OpenWeath
 4. **Team Outing**: "Get my team members and plan a 3-day team outing to Goa considering everyone's food preferences"
 5. **Multi-Agent Query**: "Who are the employees under Bob Chen and what are their food preferences? Plan a team dinner in San Francisco"
 6. **Complex Planning**: "I want to organize a corporate retreat to Jaipur for 15 people next month with cultural activities"
+7. **Analytics**: "What are the most popular trip destinations in the last month?"
+8. **User Activity**: "Show me Alice Johnson's recent activity"
+9. **System Health**: "How is the system performing today?"
+10. **Trends**: "What trip preferences are most common?"
 
 ### 🔧 Advanced Database Queries
 - **`run_cypher_query`**: Execute raw Cypher queries for complex Neo4j graph traversals
