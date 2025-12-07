@@ -4,4 +4,15 @@ neo4j
 python-dotenv
 openai
 httpx
-google-generativeai
+
+# LangGraph dependencies
+langgraph>=1.0.3
+langchain-core>=1.1.0
+typing-extensions>=4.12.2
+
+# Gemini dependencies
+# Note: Using google-generativeai which already includes google-ai-generativelanguage
+google-generativeai>=0.8.5
+# langchain-google-genai is optional - only needed if using LangChain wrappers
+# Commented out due to dependency conflicts with google-ai-generativelanguage versions
+# langchain-google-genai>=3.1.0
