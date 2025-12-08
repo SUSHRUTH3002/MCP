@@ -125,6 +125,39 @@ Run the beautiful web interface with real-time agent visualization:
 
 See `WEB_APP_GUIDE.md` for detailed documentation.
 
+### Option 6: A2A Web Chatbot 💬 **NEWEST & BEST**
+Beautiful web interface for the multi-agent A2A chatbot system:
+
+1.  Ensure all services are running: `docker-compose up -d`
+2.  Ensure `.env` has your API keys
+3.  Start the web server (easy way):
+    ```bash
+    ./start_web_app.sh
+    ```
+    Or manually:
+    ```bash
+    python src/web_chatbot.py
+    ```
+4.  Open browser to: `http://localhost:5001`
+
+**Features:**
+- 🎨 **Beautiful Gradient UI**: Modern purple-themed chat interface
+- 👥 **Agent Badges**: See all 4 agents (Team, Food, Travel, Analytics) in action
+- 💬 **Real-time Chat**: Smooth message flow with typing indicators
+- 🔄 **Session Management**: Reset conversations anytime
+- 📱 **Fully Responsive**: Perfect on any device
+- ⚡ **Fast & Async**: Handles multiple users simultaneously
+- 🔒 **Secure Sessions**: Each user gets their own isolated chat session
+- 🎯 **Example Queries**: Built-in suggestions to get started
+
+**What's Different from Option 5?**
+- Lighter, faster, more focused on chat experience
+- Based on the advanced A2A multi-agent system
+- Cleaner, more intuitive interface
+- Better for actual trip planning conversations
+
+See `WEB_APP_README.md` and `WEB_APP_IMPLEMENTATION.md` for complete documentation.
+
 ## How it Works
 
 ### Core Components

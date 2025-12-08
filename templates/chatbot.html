@@ -1,0 +1,1711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A2A Trip Planner Chatbot</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .chat-container {
+            width: 100%;
+            max-width: 900px;
+            height: 90vh;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .chat-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px 25px;
+            text-align: center;
+            border-bottom: 3px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .chat-header h1 {
+            font-size: 28px;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        .chat-header p {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .header-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 12px;
+        }
+
+        .header-btn {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+            backdrop-filter: blur(10px);
+        }
+
+        .header-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+        }
+
+        .agent-info {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 12px;
+            flex-wrap: wrap;
+        }
+
+        .agent-badge {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 6px 12px;
+            border-radius: 15px;
+            font-size: 12px;
+            backdrop-filter: blur(10px);
+        }
+
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 30px;
+            background: #f8f9fa;
+        }
+
+        .message {
+            margin-bottom: 20px;
+            display: flex;
+            flex-direction: column;
+            animation: messageSlideIn 0.4s ease-out;
+        }
+
+        @keyframes messageSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.user {
+            align-items: flex-end;
+        }
+
+        .message-content {
+            max-width: 75%;
+            padding: 16px 20px;
+            border-radius: 18px;
+            line-height: 1.7;
+            font-size: 15px;
+            position: relative;
+        }
+        
+        .message-content::after {
+            content: '';
+            position: absolute;
+            width: 0;
+            height: 0;
+        }
+
+        .message.user .message-content {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-bottom-right-radius: 5px;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+        
+        .message.user .message-content::after {
+            bottom: 0;
+            right: -8px;
+            border-left: 8px solid #764ba2;
+            border-bottom: 8px solid transparent;
+        }
+
+        .message.bot .message-content {
+            background: white;
+            color: #2c3e50;
+            border: 1px solid #e0e0e0;
+            border-bottom-left-radius: 5px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+            font-size: 15px;
+            line-height: 1.7;
+        }
+
+        .message.bot .message-content h1,
+        .message.bot .message-content h2,
+        .message.bot .message-content h3 {
+            color: #667eea;
+            margin-top: 20px;
+            margin-bottom: 12px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .message.bot .message-content h1:first-child,
+        .message.bot .message-content h2:first-child,
+        .message.bot .message-content h3:first-child {
+            margin-top: 0;
+        }
+        
+        .message.bot .message-content h1::before {
+            content: '📌';
+            font-size: 20px;
+        }
+        
+        .message.bot .message-content h2::before {
+            content: '📍';
+            font-size: 18px;
+        }
+        
+        .message.bot .message-content h3::before {
+            content: '▸';
+            font-size: 16px;
+            color: #667eea;
+        }
+
+        .message.bot .message-content ul,
+        .message.bot .message-content ol {
+            margin-left: 24px;
+            margin-top: 12px;
+            margin-bottom: 12px;
+            padding-left: 8px;
+        }
+
+        .message.bot .message-content li {
+            margin-bottom: 8px;
+            padding-left: 8px;
+            position: relative;
+        }
+        
+        .message.bot .message-content ul li::before {
+            content: '•';
+            color: #667eea;
+            font-weight: bold;
+            font-size: 18px;
+            position: absolute;
+            left: -16px;
+        }
+
+        .message.bot .message-content strong {
+            color: #667eea;
+            font-weight: 600;
+        }
+        
+        .message.bot .message-content em {
+            color: #764ba2;
+            font-style: italic;
+        }
+
+        .message.bot .message-content code {
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-family: 'SF Mono', 'Monaco', 'Courier New', monospace;
+            font-size: 13px;
+            color: #d63384;
+            border: 1px solid #dee2e6;
+        }
+        
+        .message.bot .message-content pre {
+            background: #2d3748;
+            color: #f7fafc;
+            padding: 16px;
+            border-radius: 10px;
+            overflow-x: auto;
+            margin: 12px 0;
+        }
+        
+        .message.bot .message-content pre code {
+            background: transparent;
+            border: none;
+            color: #f7fafc;
+            padding: 0;
+        }
+        
+        .message.bot .message-content blockquote {
+            border-left: 4px solid #667eea;
+            padding-left: 16px;
+            margin: 16px 0;
+            color: #6c757d;
+            font-style: italic;
+            background: #f8f9fa;
+            padding: 12px 16px;
+            border-radius: 8px;
+        }
+        
+        .message.bot .message-content table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 16px 0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        
+        .message.bot .message-content th {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+        }
+        
+        .message.bot .message-content td {
+            padding: 10px 12px;
+            border-bottom: 1px solid #e9ecef;
+        }
+        
+        .message.bot .message-content tr:nth-child(even) {
+            background: #f8f9fa;
+        }
+        
+        .message.bot .message-content a {
+            color: #667eea;
+            text-decoration: none;
+            border-bottom: 1px solid #667eea;
+            transition: all 0.3s;
+        }
+        
+        .message.bot .message-content a:hover {
+            color: #764ba2;
+            border-bottom-color: #764ba2;
+        }
+        
+        /* Special styling for trip details, food info, etc */
+        .message.bot .message-content .info-box {
+            background: linear-gradient(135deg, #e7f5ff 0%, #d0ebff 100%);
+            border-left: 4px solid #339af0;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin: 12px 0;
+        }
+        
+        .message.bot .message-content .success-box {
+            background: linear-gradient(135deg, #e6fcf5 0%, #c3fae8 100%);
+            border-left: 4px solid #51cf66;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin: 12px 0;
+        }
+        
+        .message.bot .message-content .warning-box {
+            background: linear-gradient(135deg, #fff9db 0%, #ffec99 100%);
+            border-left: 4px solid #ffa94d;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin: 12px 0;
+        }
+
+        .thinking-process {
+            max-width: 90%;
+            margin-bottom: 20px;
+            background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%);
+            border: 1px solid #e0e0e0;
+            border-radius: 16px;
+            font-size: 12px;
+            animation: slideInLeft 0.4s ease-out;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+        
+        @keyframes slideInLeft {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+        
+        .thinking-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 14px 18px;
+            font-weight: 600;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            letter-spacing: 0.3px;
+        }
+        
+        .thinking-header-text {
+            flex: 1;
+        }
+        
+        .thinking-header .status-indicator {
+            width: 8px;
+            height: 8px;
+            background: #51cf66;
+            border-radius: 50%;
+            animation: blink 1.5s infinite;
+        }
+        
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+        
+        .thinking-header::before {
+            content: '🧠';
+            font-size: 18px;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        
+        .thinking-content {
+            padding: 16px;
+            max-height: 400px;
+            overflow-y: auto;
+            background: white;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .thinking-step {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            margin: 10px 0;
+            padding: 12px 14px;
+            background: white;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+            font-family: 'SF Mono', 'Monaco', 'Courier New', monospace;
+            font-size: 12px;
+            line-height: 1.6;
+            animation: fadeInUp 0.3s ease-out;
+            transition: all 0.3s;
+            position: relative;
+        }
+        
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .thinking-step:hover {
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+            transform: translateX(4px);
+        }
+        
+        .thinking-step::before {
+            font-size: 16px;
+            flex-shrink: 0;
+        }
+        
+        .thinking-step.orchestrator {
+            border-left-color: #ff6b6b;
+            background: linear-gradient(135deg, #fff5f5 0%, #ffe5e5 100%);
+        }
+        
+        .thinking-step.orchestrator::before {
+            content: '🎯';
+        }
+        
+        .thinking-step.agent {
+            border-left-color: #51cf66;
+            background: linear-gradient(135deg, #f0fff4 0%, #e0ffe8 100%);
+        }
+        
+        .thinking-step.agent::before {
+            content: '🤖';
+        }
+        
+        .thinking-step.tool {
+            border-left-color: #ffa94d;
+            background: linear-gradient(135deg, #fff9db 0%, #fff3cd 100%);
+        }
+        
+        .thinking-step.tool::before {
+            content: '🔧';
+        }
+        
+        .thinking-step.result {
+            border-left-color: #339af0;
+            background: linear-gradient(135deg, #f0f7ff 0%, #e7f5ff 100%);
+        }
+        
+        .thinking-step.result::before {
+            content: '✅';
+        }
+        
+        .thinking-step.init {
+            border-left-color: #9775fa;
+            background: linear-gradient(135deg, #f8f0ff 0%, #f3e5ff 100%);
+        }
+        
+        .thinking-step.init::before {
+            content: '⚙️';
+        }
+
+        .typing-indicator {
+            display: none;
+            align-items: center;
+            gap: 5px;
+            padding: 15px 20px;
+            background: white;
+            border-radius: 18px;
+            border-bottom-left-radius: 5px;
+            max-width: 70px;
+            border: 1px solid #e0e0e0;
+        }
+
+        .typing-indicator.active {
+            display: flex;
+        }
+
+        .typing-dot {
+            width: 8px;
+            height: 8px;
+            background: #667eea;
+            border-radius: 50%;
+            animation: typing 1.4s infinite;
+        }
+
+        .typing-dot:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .typing-dot:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+
+        @keyframes typing {
+            0%, 60%, 100% {
+                transform: translateY(0);
+            }
+            30% {
+                transform: translateY(-10px);
+            }
+        }
+
+        .chat-input-container {
+            padding: 25px;
+            background: white;
+            border-top: 1px solid #e0e0e0;
+        }
+
+        .chat-input-wrapper {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        #user-input {
+            flex: 1;
+            padding: 15px 20px;
+            border: 2px solid #e0e0e0;
+            border-radius: 25px;
+            font-size: 15px;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        #user-input:focus {
+            border-color: #667eea;
+        }
+
+        .btn {
+            padding: 15px 30px;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 15px;
+            font-weight: 600;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        #send-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            min-width: 100px;
+        }
+
+        #send-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        #reset-btn {
+            background: #f44336;
+            color: white;
+            min-width: 80px;
+        }
+
+        #reset-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(244, 67, 54, 0.4);
+        }
+
+        .welcome-message {
+            text-align: center;
+            color: #666;
+            padding: 40px 20px;
+        }
+
+        .welcome-message h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+
+        .welcome-message ul {
+            text-align: left;
+            display: inline-block;
+            margin-top: 20px;
+        }
+
+        .welcome-message li {
+            margin: 10px 0;
+            color: #555;
+            cursor: pointer;
+            transition: color 0.3s;
+        }
+
+        .welcome-message li:hover {
+            color: #667eea;
+        }
+
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0, 0, 0, 0.5);
+            animation: fadeIn 0.3s;
+        }
+
+        .modal-content {
+            background: white;
+            margin: 5% auto;
+            padding: 0;
+            border-radius: 20px;
+            width: 90%;
+            max-width: 700px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            animation: slideDown 0.3s;
+        }
+
+        @keyframes slideDown {
+            from {
+                transform: translateY(-50px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .modal-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 25px;
+            border-radius: 20px 20px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-header h2 {
+            font-size: 24px;
+        }
+
+        .close {
+            color: white;
+            font-size: 32px;
+            font-weight: bold;
+            cursor: pointer;
+            line-height: 1;
+            transition: transform 0.3s;
+        }
+
+        .close:hover {
+            transform: rotate(90deg);
+        }
+
+        .modal-body {
+            padding: 30px;
+            max-height: 60vh;
+            overflow-y: auto;
+        }
+
+        .agent-card {
+            background: #f8f9fa;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 15px;
+            border-left: 4px solid #667eea;
+        }
+
+        .agent-card h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .agent-card p {
+            color: #666;
+            margin-bottom: 15px;
+            line-height: 1.6;
+        }
+
+        .agent-card ul {
+            margin-left: 20px;
+        }
+
+        .agent-card li {
+            margin: 5px 0;
+            color: #555;
+        }
+
+        /* Scrollbar styling */
+        .chat-messages::-webkit-scrollbar,
+        .modal-body::-webkit-scrollbar,
+        .thinking-content::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .chat-messages::-webkit-scrollbar-track,
+        .modal-body::-webkit-scrollbar-track,
+        .thinking-content::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+
+        .chat-messages::-webkit-scrollbar-thumb,
+        .modal-body::-webkit-scrollbar-thumb,
+        .thinking-content::-webkit-scrollbar-thumb {
+            background: #667eea;
+            border-radius: 4px;
+        }
+
+        .chat-messages::-webkit-scrollbar-thumb:hover,
+        .modal-body::-webkit-scrollbar-thumb:hover,
+        .thinking-content::-webkit-scrollbar-thumb:hover {
+            background: #764ba2;
+        }
+
+        .error-message {
+            background: #ffebee !important;
+            color: #c62828 !important;
+            border: 1px solid #ef5350 !important;
+        }
+        
+        /* Interactive Form Styles */
+        .interactive-form {
+            max-width: 85%;
+            margin-bottom: 20px;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            animation: slideInLeft 0.4s ease-out;
+        }
+        
+        .form-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .form-header h3 {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 600;
+        }
+        
+        .form-description {
+            padding: 16px 20px;
+            color: #666;
+            border-bottom: 1px solid #e0e0e0;
+            background: #f8f9fa;
+        }
+        
+        .form-body {
+            padding: 20px;
+        }
+        
+        .form-field {
+            margin-bottom: 20px;
+        }
+        
+        .form-field label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 500;
+            font-size: 14px;
+        }
+        
+        .form-field label .required {
+            color: #ff6b6b;
+            margin-left: 4px;
+        }
+        
+        .form-field input[type="date"],
+        .form-field input[type="number"],
+        .form-field input[type="text"] {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+        
+        .form-field input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .form-field input[type="date"]::-webkit-calendar-picker-indicator {
+            cursor: pointer;
+            border-radius: 4px;
+            padding: 4px;
+            font-size: 16px;
+        }
+        
+        .multiselect-options {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 10px;
+        }
+        
+        .multiselect-option {
+            position: relative;
+        }
+        
+        .multiselect-option input[type="checkbox"] {
+            display: none;
+        }
+        
+        .multiselect-option label {
+            display: flex;
+            align-items: center;
+            padding: 12px 16px;
+            background: #f8f9fa;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: normal;
+        }
+        
+        .multiselect-option input:checked + label {
+            background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%);
+            border-color: #667eea;
+            color: #667eea;
+            font-weight: 600;
+        }
+        
+        .multiselect-option label:hover {
+            border-color: #667eea;
+            transform: translateY(-2px);
+        }
+        
+        .selection-options {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        .selection-option {
+            position: relative;
+        }
+        
+        .selection-option input[type="radio"] {
+            display: none;
+        }
+        
+        .selection-option label {
+            display: block;
+            padding: 16px 20px;
+            background: #f8f9fa;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: normal;
+        }
+        
+        .selection-option input:checked + label {
+            background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%);
+            border-color: #667eea;
+            color: #667eea;
+            font-weight: 600;
+        }
+        
+        .selection-option label:hover {
+            border-color: #667eea;
+            transform: translateX(4px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+        }
+        
+        .form-actions {
+            display: flex;
+            gap: 12px;
+            justify-content: flex-end;
+            padding-top: 16px;
+            border-top: 1px solid #e0e0e0;
+        }
+        
+        .form-btn {
+            padding: 12px 28px;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .form-btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .form-btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .form-btn-secondary {
+            background: #f8f9fa;
+            color: #666;
+            border: 2px solid #e0e0e0;
+        }
+        
+        .form-btn-secondary:hover {
+            background: #e9ecef;
+        }
+    </style>
+</head>
+<body>
+    <div class="chat-container">
+        <div class="chat-header">
+            <h1>🚀 A2A Trip Planner Chatbot</h1>
+            <p>Powered by AI Agents: Team • Food • Travel • Analytics</p>
+            <div class="header-buttons">
+                <button class="header-btn" id="info-btn">ℹ️ Agent Info</button>
+            </div>
+            <div class="agent-info">
+                <span class="agent-badge">👥 Team Agent</span>
+                <span class="agent-badge">🍽️ Food Agent</span>
+                <span class="agent-badge">✈️ Travel Agent</span>
+                <span class="agent-badge">📊 Analytics Agent</span>
+            </div>
+        </div>
+
+        <div class="chat-messages" id="chat-messages">
+            <div class="welcome-message">
+                <h2>Welcome to the Trip Planner!</h2>
+                <p>I'm here to help you plan amazing trips with your team. Try asking me:</p>
+                <ul>
+                    <li onclick="sendQuickQuery(this.textContent)">👥 Who is in Alpha Team?</li>
+                    <li onclick="sendQuickQuery(this.textContent)">🍽️ What are the dietary restrictions of Sarah's team?</li>
+                    <li onclick="sendQuickQuery(this.textContent)">✈️ Plan a trip to Paris for 4 people</li>
+                    <li onclick="sendQuickQuery(this.textContent)">📊 What are the most popular destinations?</li>
+                    <li onclick="sendQuickQuery(this.textContent)">🍴 Show me vegetarian restaurants in Goa</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="chat-input-container">
+            <div class="chat-input-wrapper">
+                <input 
+                    type="text" 
+                    id="user-input" 
+                    placeholder="Type your message here..."
+                    autocomplete="off"
+                >
+                <button class="btn" id="send-btn">Send</button>
+                <button class="btn" id="reset-btn">Reset</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Agent Info Modal -->
+    <div id="agent-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>🤖 AI Agent Information</h2>
+                <span class="close">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="agent-card">
+                    <h3>👥 Team Agent</h3>
+                    <p>Manages employee, team, and organizational structure queries using Neo4j graph database.</p>
+                    <strong>Capabilities:</strong>
+                    <ul>
+                        <li>Employee lookup and information</li>
+                        <li>Team structure and hierarchy</li>
+                        <li>Skills management and matching</li>
+                        <li>Project assignments and tracking</li>
+                    </ul>
+                </div>
+
+                <div class="agent-card">
+                    <h3>🍽️ Food Agent</h3>
+                    <p>Handles food preferences, dietary restrictions, and venue recommendations using PostgreSQL.</p>
+                    <strong>Capabilities:</strong>
+                    <ul>
+                        <li>Food preferences tracking</li>
+                        <li>Dietary restrictions management</li>
+                        <li>Menu recommendations</li>
+                        <li>Venue and restaurant search</li>
+                    </ul>
+                </div>
+
+                <div class="agent-card">
+                    <h3>✈️ Travel Agent</h3>
+                    <p>Provides travel planning, destination recommendations, and weather forecasts.</p>
+                    <strong>Capabilities:</strong>
+                    <ul>
+                        <li>Trip planning and itinerary creation</li>
+                        <li>Real-time weather forecasts</li>
+                        <li>Destination recommendations</li>
+                        <li>Country information and travel tips</li>
+                    </ul>
+                </div>
+
+                <div class="agent-card">
+                    <h3>📊 Analytics Agent</h3>
+                    <p>Analyzes system logs, user activity, and provides insights using VictoriaLogs.</p>
+                    <strong>Capabilities:</strong>
+                    <ul>
+                        <li>User activity tracking and analysis</li>
+                        <li>System metrics and performance</li>
+                        <li>Restaurant recommendations by city</li>
+                        <li>Trend analysis and insights</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const chatMessages = document.getElementById('chat-messages');
+        const userInput = document.getElementById('user-input');
+        const sendBtn = document.getElementById('send-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const infoBtn = document.getElementById('info-btn');
+        const modal = document.getElementById('agent-modal');
+        const closeBtn = document.getElementsByClassName('close')[0];
+
+        let isProcessing = false;
+
+        // Modal controls
+        infoBtn.onclick = function() {
+            modal.style.display = 'block';
+        }
+
+        closeBtn.onclick = function() {
+            modal.style.display = 'none';
+        }
+
+        window.onclick = function(event) {
+            if (event.target == modal) {
+                modal.style.display = 'none';
+            }
+        }
+
+        // Add typing indicator
+        const typingIndicator = document.createElement('div');
+        typingIndicator.className = 'typing-indicator';
+        typingIndicator.innerHTML = `
+            <div class="typing-dot"></div>
+            <div class="typing-dot"></div>
+            <div class="typing-dot"></div>
+        `;
+
+        function formatResponse(text) {
+            // Enhanced formatting for better display with emojis and styling
+            let formatted = text;
+            
+            // Add emojis to common keywords
+            formatted = formatted
+                // Travel and locations
+                .replace(/\b(Paris|Tokyo|Mumbai|Goa|London|New York|Dubai)\b/g, '🌆 $1')
+                .replace(/\b(weather|temperature|climate)\b/gi, '🌤️ $1')
+                .replace(/\b(hotel|accommodation)\b/gi, '🏨 $1')
+                .replace(/\b(restaurant|dining|food)\b/gi, '🍽️ $1')
+                .replace(/\b(beach|beaches)\b/gi, '🏖️ $1')
+                .replace(/\b(museum|museums)\b/gi, '🏛️ $1')
+                .replace(/\b(shopping|market)\b/gi, '🛍️ $1')
+                
+                // Food related
+                .replace(/\b(vegetarian|vegan)\b/gi, '🥗 $1')
+                .replace(/\b(pizza|pasta)\b/gi, '🍕 $1')
+                .replace(/\b(burger)\b/gi, '🍔 $1')
+                .replace(/\b(sushi)\b/gi, '🍣 $1')
+                .replace(/\b(coffee|cafe)\b/gi, '☕ $1')
+                .replace(/\b(dessert|sweet)\b/gi, '🍰 $1')
+                
+                // Team related
+                .replace(/\b(team|group)\b/gi, '👥 $1')
+                .replace(/\b(manager|lead)\b/gi, '👔 $1')
+                .replace(/\b(developer|engineer)\b/gi, '👨‍💻 $1')
+                
+                // General
+                .replace(/\b(budget|cost|price)\b/gi, '💰 $1')
+                .replace(/\b(email)\b/gi, '📧 $1')
+                .replace(/\b(phone|call)\b/gi, '📞 $1')
+                .replace(/\b(location|address)\b/gi, '📍 $1')
+                .replace(/\b(date|time|schedule)\b/gi, '📅 $1');
+            
+            // Headers with proper line break handling
+            formatted = formatted
+                .replace(/^### (.*)$/gim, '<h3>$1</h3>')
+                .replace(/^## (.*)$/gim, '<h2>$1</h2>')
+                .replace(/^# (.*)$/gim, '<h1>$1</h1>');
+            
+            // Bold and italic
+            formatted = formatted
+                .replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>')
+                .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\*(.+?)\*/g, '<em>$1</em>');
+            
+            // Code blocks and inline code
+            formatted = formatted
+                .replace(/```([\\s\\S]*?)```/g, '<pre><code>$1</code></pre>')
+                .replace(/`([^`]+)`/g, '<code>$1</code>');
+            
+            // Links
+            formatted = formatted
+                .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank">$1</a>');
+            
+            // Lists - handle both numbered and bullet points
+            const lines = formatted.split('\n');
+            let inList = false;
+            let listType = null;
+            let result = [];
+            
+            for (let line of lines) {
+                const numberedMatch = line.match(/^(\d+)\.\s+(.*)$/);
+                const bulletMatch = line.match(/^[-•*]\s+(.*)$/);
+                
+                if (numberedMatch) {
+                    if (!inList || listType !== 'ol') {
+                        if (inList) result.push(`</${listType}>`);
+                        result.push('<ol>');
+                        listType = 'ol';
+                        inList = true;
+                    }
+                    result.push(`<li>${numberedMatch[2]}</li>`);
+                } else if (bulletMatch) {
+                    if (!inList || listType !== 'ul') {
+                        if (inList) result.push(`</${listType}>`);
+                        result.push('<ul>');
+                        listType = 'ul';
+                        inList = true;
+                    }
+                    result.push(`<li>${bulletMatch[1]}</li>`);
+                } else {
+                    if (inList) {
+                        result.push(`</${listType}>`);
+                        inList = false;
+                        listType = null;
+                    }
+                    result.push(line);
+                }
+            }
+            
+            if (inList) {
+                result.push(`</${listType}>`);
+            }
+            
+            formatted = result.join('\n');
+            
+            // Line breaks
+            formatted = formatted.replace(/\n/g, '<br>');
+            
+            // Remove excessive <br> tags
+            formatted = formatted.replace(/(<br>\s*){3,}/g, '<br><br>');
+            
+            return formatted;
+        }
+
+        function addMessage(text, isUser = false, isError = false) {
+            // Remove welcome message if it exists
+            const welcomeMessage = chatMessages.querySelector('.welcome-message');
+            if (welcomeMessage) {
+                welcomeMessage.remove();
+            }
+
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${isUser ? 'user' : 'bot'}`;
+            
+            const contentDiv = document.createElement('div');
+            contentDiv.className = `message-content ${isError ? 'error-message' : ''}`;
+            
+            // Format text for better display
+            contentDiv.innerHTML = isUser ? text : formatResponse(text);
+            messageDiv.appendChild(contentDiv);
+            chatMessages.appendChild(messageDiv);
+            
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        let currentThinkingDiv = null;
+        let currentThinkingContent = null;
+
+        function createThinkingProcess() {
+            if (currentThinkingDiv) return currentThinkingDiv;
+            
+            currentThinkingDiv = document.createElement('div');
+            currentThinkingDiv.className = 'thinking-process';
+            
+            let html = '<div class="thinking-header">';
+            html += '<span class="thinking-header-text">Agent Activity Log</span>';
+            html += '<span class="status-indicator"></span>';
+            html += '</div>';
+            html += '<div class="thinking-content"></div>';
+            
+            currentThinkingDiv.innerHTML = html;
+            chatMessages.appendChild(currentThinkingDiv);
+            
+            currentThinkingContent = currentThinkingDiv.querySelector('.thinking-content');
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+            
+            return currentThinkingDiv;
+        }
+
+        function addThinkingStep(message) {
+            if (!currentThinkingDiv) {
+                createThinkingProcess();
+            }
+            
+            let stepClass = 'thinking-step';
+            
+            // Determine step type from message content
+            if (message.includes('[Orchestrator ->')) {
+                stepClass += ' orchestrator';
+            } else if (message.includes('Agent ->')) {
+                stepClass += ' agent';
+            } else if (message.includes('-> Tool]')) {
+                stepClass += ' tool';
+            } else if (message.includes('<- Result]')) {
+                stepClass += ' result';
+            } else if (message.includes('Initializing') || message.includes('ready')) {
+                stepClass += ' init';
+            }
+            
+            const stepDiv = document.createElement('div');
+            stepDiv.className = stepClass;
+            
+            // Format the message for better readability
+            let formattedMessage = message;
+            
+            // Highlight important parts
+            formattedMessage = formattedMessage
+                .replace(/\[(\w+Agent)\s*->/g, '<strong style="color: #667eea;">[$1 →</strong>')
+                .replace(/\[(\w+Agent)\s*<-/g, '<strong style="color: #51cf66;">[$1 ←</strong>')
+                .replace(/\[Orchestrator\s*->/g, '<strong style="color: #ff6b6b;">[Orchestrator →</strong>')
+                .replace(/\[Orchestrator\s*<-/g, '<strong style="color: #339af0;">[Orchestrator ←</strong>')
+                .replace(/Tool\]/g, '<strong>Tool]</strong>')
+                .replace(/Result\]/g, '<strong>Result]</strong>')
+                .replace(/run_cypher_query/g, '<code>run_cypher_query</code>')
+                .replace(/run_sql_query/g, '<code>run_sql_query</code>')
+                .replace(/ask_team_agent/g, '<code>ask_team_agent</code>')
+                .replace(/ask_food_agent/g, '<code>ask_food_agent</code>')
+                .replace(/ask_travel_agent/g, '<code>ask_travel_agent</code>')
+                .replace(/ask_analytics_agent/g, '<code>ask_analytics_agent</code>')
+                .replace(/query_victorialogs/g, '<code>query_victorialogs</code>')
+                .replace(/get_trip_recommendations/g, '<code>get_trip_recommendations</code>');
+            
+            stepDiv.innerHTML = formattedMessage;
+            
+            currentThinkingContent.appendChild(stepDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function clearThinkingProcess() {
+            currentThinkingDiv = null;
+            currentThinkingContent = null;
+        }
+
+        function addThinkingProcess(thinking) {
+            if (!thinking || thinking.length === 0) return;
+
+            const thinkingDiv = document.createElement('div');
+            thinkingDiv.className = 'thinking-process';
+            
+            let html = '<div class="thinking-header">🧠 Agent Activity Log</div>';
+            html += '<div class="thinking-content">';
+            
+            thinking.forEach(step => {
+                const msg = step.message;
+                let stepClass = 'thinking-step';
+                
+                // Determine step type from message content
+                if (msg.includes('[Orchestrator ->')) {
+                    stepClass += ' orchestrator';
+                } else if (msg.includes('Agent ->')) {
+                    stepClass += ' agent';
+                } else if (msg.includes('-> Tool]')) {
+                    stepClass += ' tool';
+                } else if (msg.includes('<- Result]')) {
+                    stepClass += ' result';
+                }
+                
+                html += `<div class="${stepClass}">${step.message}</div>`;
+            });
+            
+            html += '</div>';
+            thinkingDiv.innerHTML = html;
+            chatMessages.appendChild(thinkingDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function showTypingIndicator() {
+            chatMessages.appendChild(typingIndicator);
+            typingIndicator.classList.add('active');
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function hideTypingIndicator() {
+            typingIndicator.classList.remove('active');
+            if (typingIndicator.parentNode) {
+                typingIndicator.parentNode.removeChild(typingIndicator);
+            }
+        }
+
+        // Interactive Form Rendering and Handling
+        function renderInteractiveForm(formData) {
+            const formDiv = document.createElement('div');
+            formDiv.className = 'interactive-form';
+            
+            let formHtml = `
+                <div class="form-header">
+                    <span style="font-size: 20px;">📋</span>
+                    <h3>${formData.title || 'Please provide the following information'}</h3>
+                </div>
+            `;
+            
+            if (formData.description) {
+                formHtml += `
+                    <div class="form-description">
+                        ${formData.description}
+                    </div>
+                `;
+            }
+            
+            formHtml += '<div class="form-body"><form id="interactive-form">';
+            
+            formData.fields.forEach(field => {
+                formHtml += '<div class="form-field">';
+                
+                if (field.type === 'text') {
+                    formHtml += `
+                        <label for="${field.name}">
+                            📍 ${field.label}
+                            ${field.required ? '<span class="required">*</span>' : ''}
+                        </label>
+                        <input 
+                            type="text" 
+                            id="${field.name}" 
+                            name="${field.name}"
+                            ${field.required ? 'required' : ''}
+                            placeholder="${field.placeholder || ''}"
+                        >
+                    `;
+                } else if (field.type === 'date') {
+                    formHtml += `
+                        <label for="${field.name}">
+                            📅 ${field.label}
+                            ${field.required ? '<span class="required">*</span>' : ''}
+                        </label>
+                        <input 
+                            type="date" 
+                            id="${field.name}" 
+                            name="${field.name}"
+                            ${field.required ? 'required' : ''}
+                            ${field.min ? `min="${field.min}"` : ''}
+                            ${field.max ? `max="${field.max}"` : ''}
+                        >
+                    `;
+                } else if (field.type === 'number') {
+                    formHtml += `
+                        <label for="${field.name}">
+                            🔢 ${field.label}
+                            ${field.required ? '<span class="required">*</span>' : ''}
+                        </label>
+                        <input 
+                            type="number" 
+                            id="${field.name}" 
+                            name="${field.name}"
+                            ${field.required ? 'required' : ''}
+                            ${field.min !== undefined ? `min="${field.min}"` : ''}
+                            ${field.max !== undefined ? `max="${field.max}"` : ''}
+                            placeholder="${field.placeholder || ''}"
+                        >
+                    `;
+                } else if (field.type === 'multiselect') {
+                    formHtml += `
+                        <label>
+                            ✨ ${field.label}
+                            ${field.required ? '<span class="required">*</span>' : ''}
+                        </label>
+                        <div class="multiselect-options">
+                    `;
+                    field.options.forEach((option, idx) => {
+                        // Handle both string options and object options with value/label
+                        const optionValue = typeof option === 'object' ? option.value : option;
+                        const optionLabel = typeof option === 'object' ? option.label : option;
+                        
+                        formHtml += `
+                            <div class="multiselect-option">
+                                <input 
+                                    type="checkbox" 
+                                    id="${field.name}_${idx}" 
+                                    name="${field.name}" 
+                                    value="${optionValue}"
+                                >
+                                <label for="${field.name}_${idx}">${optionLabel}</label>
+                            </div>
+                        `;
+                    });
+                    formHtml += '</div>';
+                } else if (field.type === 'selection') {
+                    formHtml += `
+                        <label>
+                            🎯 ${field.label}
+                            ${field.required ? '<span class="required">*</span>' : ''}
+                        </label>
+                        <div class="selection-options">
+                    `;
+                    field.options.forEach((option, idx) => {
+                        // Handle both string options and object options with value/label
+                        const optionValue = typeof option === 'object' ? option.value : option;
+                        const optionLabel = typeof option === 'object' ? option.label : option;
+                        
+                        formHtml += `
+                            <div class="selection-option">
+                                <input 
+                                    type="radio" 
+                                    id="${field.name}_${idx}" 
+                                    name="${field.name}" 
+                                    value="${optionValue}"
+                                    ${field.required ? 'required' : ''}
+                                >
+                                <label for="${field.name}_${idx}">${optionLabel}</label>
+                            </div>
+                        `;
+                    });
+                    formHtml += '</div>';
+                }
+                
+                formHtml += '</div>';
+            });
+            
+            formHtml += `
+                </form>
+                <div class="form-actions">
+                    <button type="button" class="form-btn form-btn-secondary" onclick="cancelForm()">
+                        Cancel
+                    </button>
+                    <button type="button" class="form-btn form-btn-primary" onclick="submitForm()">
+                        Submit
+                    </button>
+                </div>
+                </div>
+            `;
+            
+            formDiv.innerHTML = formHtml;
+            chatMessages.appendChild(formDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+        
+        function cancelForm() {
+            const form = document.querySelector('.interactive-form');
+            if (form) {
+                form.remove();
+            }
+            isProcessing = false;
+            userInput.disabled = false;
+            sendBtn.disabled = false;
+            userInput.focus();
+        }
+        
+        async function submitForm() {
+            const form = document.getElementById('interactive-form');
+            if (!form.checkValidity()) {
+                form.reportValidity();
+                return;
+            }
+            
+            const formData = new FormData(form);
+            const data = {};
+            
+            // Process form data
+            for (const [key, value] of formData.entries()) {
+                if (data[key]) {
+                    // Handle multiple selections
+                    if (Array.isArray(data[key])) {
+                        data[key].push(value);
+                    } else {
+                        data[key] = [data[key], value];
+                    }
+                } else {
+                    data[key] = value;
+                }
+            }
+            
+            // Convert multiselect arrays to comma-separated strings
+            for (const key in data) {
+                if (Array.isArray(data[key])) {
+                    data[key] = data[key].join(', ');
+                }
+            }
+            
+            // Remove the form from UI
+            const formDiv = document.querySelector('.interactive-form');
+            if (formDiv) {
+                formDiv.remove();
+            }
+            
+            // Show user's form submission as a message
+            const formDataDisplay = Object.entries(data)
+                .map(([key, value]) => `<strong>${key}:</strong> ${value}`)
+                .join('<br>');
+            addMessage(`📋 Form Submitted:<br>${formDataDisplay}`, 'user');
+            
+            // Submit the form data to backend
+            try {
+                const response = await fetch('/submit_form', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ form_data: data })
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Failed to submit form');
+                }
+                
+                const result = await response.json();
+                
+                // Continue the conversation with the enhanced query
+                await sendMessage(result.enhanced_query);
+                
+            } catch (error) {
+                console.error('Error submitting form:', error);
+                addMessage('❌ Failed to submit form. Please try again.', 'assistant');
+                isProcessing = false;
+                userInput.disabled = false;
+                sendBtn.disabled = false;
+            }
+        }
+
+        async function sendMessage(message = null) {
+            const messageText = message || userInput.value.trim();
+            if (!messageText || isProcessing) return;
+
+            isProcessing = true;
+            sendBtn.disabled = true;
+            userInput.disabled = true;
+
+            // Add user message
+            addMessage(messageText, true);
+            if (!message) userInput.value = '';
+
+            // Clear previous thinking process
+            clearThinkingProcess();
+
+            try {
+                // Use EventSource for streaming
+                const response = await fetch('/chat_stream', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ message: messageText }),
+                });
+
+                if (!response.ok) {
+                    throw new Error('Network response was not ok');
+                }
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    
+                    if (done) break;
+                    
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split('\n\n');
+                    
+                    // Keep the last incomplete line in the buffer
+                    buffer = lines.pop();
+                    
+                    for (const line of lines) {
+                        if (line.startsWith('data: ')) {
+                            try {
+                                const data = JSON.parse(line.substring(6));
+                                
+                                if (data.type === 'log') {
+                                    // Add thinking step in real-time
+                                    addThinkingStep(data.message);
+                                } else if (data.type === 'form') {
+                                    // Show interactive form
+                                    clearThinkingProcess();
+                                    renderInteractiveForm(data.form_data);
+                                    // Keep processing enabled so form can be submitted
+                                    return;
+                                } else if (data.type === 'response') {
+                                    // Show the final response
+                                    addMessage(data.message);
+                                } else if (data.type === 'error') {
+                                    addMessage(`Error: ${data.message}`, false, true);
+                                } else if (data.type === 'done') {
+                                    // Stream complete
+                                    break;
+                                }
+                            } catch (e) {
+                                console.error('Error parsing SSE data:', e);
+                            }
+                        }
+                    }
+                }
+                
+            } catch (error) {
+                addMessage(`Error: ${error.message}`, false, true);
+            } finally {
+                isProcessing = false;
+                sendBtn.disabled = false;
+                userInput.disabled = false;
+                userInput.focus();
+            }
+        }
+
+        function sendQuickQuery(query) {
+            // Remove emoji and extra spaces
+            const cleanQuery = query.replace(/^[^\w\s]+\s*|["']$/g, '').trim();
+            userInput.value = cleanQuery;
+            sendMessage();
+        }
+
+        async function resetChat() {
+            if (!confirm('Are you sure you want to reset the chat? This will clear your conversation history.')) {
+                return;
+            }
+
+            try {
+                const response = await fetch('/reset', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    chatMessages.innerHTML = `
+                        <div class="welcome-message">
+                            <h2>Welcome to the Trip Planner!</h2>
+                            <p>I'm here to help you plan amazing trips with your team. Try asking me:</p>
+                            <ul>
+                                <li onclick="sendQuickQuery(this.textContent)">👥 Who is in Alpha Team?</li>
+                                <li onclick="sendQuickQuery(this.textContent)">🍽️ What are the dietary restrictions of Sarah's team?</li>
+                                <li onclick="sendQuickQuery(this.textContent)">✈️ Plan a trip to Paris for 4 people</li>
+                                <li onclick="sendQuickQuery(this.textContent)">📊 What are the most popular destinations?</li>
+                                <li onclick="sendQuickQuery(this.textContent)">🍴 Show me vegetarian restaurants in Goa</li>
+                            </ul>
+                        </div>
+                    `;
+                    userInput.value = '';
+                    console.log('Chat reset with new session:', data.new_session_id);
+                } else {
+                    alert('Failed to reset chat. Please try again.');
+                }
+            } catch (error) {
+                alert(`Error: ${error.message}`);
+            }
+        }
+
+        // Event listeners
+        sendBtn.addEventListener('click', () => sendMessage());
+        resetBtn.addEventListener('click', resetChat);
+        
+        userInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+
+        // Focus on input when page loads
+        userInput.focus();
+    </script>
+</body>
+</html>
