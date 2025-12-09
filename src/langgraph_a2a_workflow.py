@@ -24,6 +24,8 @@ import asyncio
 import os
 import sys
 import json
+import uuid
+from fastapi.responses import StreamingResponse
 from typing import Dict, List, Optional, Any, Annotated, Literal, TypedDict, Sequence
 from datetime import datetime
 from dotenv import load_dotenv
@@ -39,6 +41,22 @@ from langgraph.checkpoint.memory import MemorySaver
 
 # Import Agent class and helper functions from a2a_chatbot_core
 from a2a_chatbot_core import Agent, transform_schema_to_gemini, mcp_tool_to_gemini
+
+# A2A Protocol Imports
+try:
+    from a2a.types import AgentCapabilities, AgentCard, AgentSkill
+    from a2a.server.agent_execution import AgentExecutor, RequestContext
+    from a2a.server.apps import A2AStarletteApplication
+    from a2a.server.request_handlers import DefaultRequestHandler
+    from a2a.server.tasks import InMemoryTaskStore
+    from a2a.utils.message import new_agent_text_message
+    from starlette.middleware.base import BaseHTTPMiddleware
+    from starlette.responses import RedirectResponse, JSONResponse
+    from fastapi import FastAPI, Request
+    import uvicorn
+    A2A_AVAILABLE = True
+except ImportError:
+    A2A_AVAILABLE = False
 
 # Load environment variables
 load_dotenv()
@@ -762,11 +780,170 @@ class A2ATripPlannerGraph:
 
 
 # ============================================================================
+# A2A PROTOCOL IMPLEMENTATION
+# ============================================================================
+
+if A2A_AVAILABLE:
+    class TripPlannerExecutor(AgentExecutor):
+        """
+        Executor that bridges A2A Protocol with the LangGraph Trip Planner.
+        """
+        def __init__(self):
+            self.graph = A2ATripPlannerGraph()
+            
+        async def execute(self, context: RequestContext, event_queue: Any) -> None:
+            """
+            Execute a request from the A2A protocol.
+            """
+            # Extract message text
+            user_query = ""
+            if hasattr(context.message, 'parts') and context.message.parts:
+                user_query = context.message.parts[0].root.text
+            elif isinstance(context.message, str):
+                user_query = context.message
+            else:
+                user_query = str(context.message)
+                
+            # Use task_id as session_id
+            session_id = context.task_id or "default_a2a_session"
+            
+            print(f"[A2A] Received query: {user_query} (Session: {session_id})")
+            
+            try:
+                # Run the graph
+                result = await self.graph.chat_with_details(user_query, session_id)
+                response_text = result.get("response", "No response generated")
+                
+                # Send result back
+                await event_queue.enqueue_event(new_agent_text_message(response_text))
+                
+            except Exception as e:
+                error_msg = f"Error processing request: {str(e)}"
+                print(f"[A2A] {error_msg}")
+                await event_queue.enqueue_event(new_agent_text_message(error_msg))
+
+        async def cancel(self, context: RequestContext, event_queue: Any) -> None:
+            """Handle cancellation."""
+            # Cleanup if needed
+            await self.graph.cleanup()
+            raise Exception('cancel not supported')
+
+    def serve_a2a(port: int = 9000):
+        """Start the Agent Server (AG-UI compatible)."""
+        if not A2A_AVAILABLE:
+            print("Error: A2A Protocol libraries not installed.")
+            return
+
+        # Initialize Graph
+        executor = TripPlannerExecutor()
+
+        # Create FastAPI App
+        app = FastAPI(title="Trip Planner Orchestrator")
+
+        @app.post("/")
+        async def handle_request(request: Request):
+            """Handle incoming AG-UI/CopilotKit requests."""
+            try:
+                body = await request.json()
+                
+                # Check if it's a JSON-RPC request (A2A Protocol)
+                if "jsonrpc" in body:
+                    return JSONResponse({"error": "JSON-RPC not supported on this endpoint yet"}, status_code=501)
+
+                # Extract user message from AG-UI payload
+                messages = body.get("messages", [])
+                user_query = ""
+                
+                # Find the last user message
+                for msg in reversed(messages):
+                    if msg.get("role") == "user":
+                        user_query = msg.get("content", "")
+                        break
+                
+                if not user_query:
+                    return JSONResponse({"result": "No user query found in request."})
+
+                # Use task_id/threadId as session_id
+                session_id = body.get("threadId") or body.get("id") or "default_session"
+                
+                print(f"[AG-UI] Received query: {user_query} (Session: {session_id})")
+                
+                async def event_generator():
+                    try:
+                        # Run the graph
+                        result = await executor.graph.chat_with_details(user_query, session_id)
+                        response_text = result.get("response", "No response generated")
+                        
+                        run_id = str(uuid.uuid4())
+                        message_id = str(uuid.uuid4())
+                        
+                        # 1. Run Started
+                        yield f"data: {json.dumps({'type': 'RUN_STARTED', 'runId': run_id, 'threadId': session_id})}\n\n"
+                        
+                        # 2. Text Message Start
+                        yield f"data: {json.dumps({'type': 'TEXT_MESSAGE_START', 'messageId': message_id, 'role': 'assistant'})}\n\n"
+                        
+                        # 3. Text Message Content
+                        yield f"data: {json.dumps({'type': 'TEXT_MESSAGE_CONTENT', 'messageId': message_id, 'delta': response_text})}\n\n"
+                        
+                        # 4. Text Message End
+                        yield f"data: {json.dumps({'type': 'TEXT_MESSAGE_END', 'messageId': message_id})}\n\n"
+                        
+                        # 5. Run Finished
+                        yield f"data: {json.dumps({'type': 'RUN_FINISHED', 'runId': run_id, 'threadId': session_id})}\n\n"
+                        
+                    except Exception as e:
+                        error_msg = str(e)
+                        print(f"[AG-UI] Error in generator: {error_msg}")
+                        yield f"data: {json.dumps({'type': 'RUN_ERROR', 'message': error_msg})}\n\n"
+
+                return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+            except Exception as e:
+                print(f"[AG-UI] Error: {str(e)}")
+                return JSONResponse({"error": str(e)}, status_code=500)
+
+        @app.get("/.well-known/agent-card.json")
+        async def get_agent_card():
+            """Return the Agent Card."""
+            # Define Skills
+            skill = AgentSkill(
+                id='trip_planner_orchestrator',
+                name='Trip Planner Orchestrator',
+                description='Orchestrates trip planning using specialized agents (Team, Food, Travel, Analytics).',
+                tags=['travel', 'planning', 'orchestrator'],
+                examples=[
+                    'Plan a trip to Paris for the Alpha Team',
+                    'Check food preferences for Sarah\'s team',
+                    'What are the popular destinations?'
+                ]
+            )
+
+            # Define Agent Card
+            agent_card = AgentCard(
+                name='Trip Planner Orchestrator',
+                description='A2A Orchestrator that coordinates Team, Food, Travel, and Analytics agents to plan trips.',
+                url=f'http://localhost:{port}/',
+                version='1.0.0',
+                defaultInputModes=['text'],
+                defaultOutputModes=['text'],
+                capabilities=AgentCapabilities(streaming=True),
+                skills=[skill],
+                supportsAuthenticatedExtendedCard=False,
+            )
+            return agent_card.model_dump()
+
+        print(f"Starting Trip Planner Orchestrator (AG-UI) on http://localhost:{port}")
+        uvicorn.run(app, host='0.0.0.0', port=port)
+
+
+
+# ============================================================================
 # CLI INTERFACE
 # ============================================================================
 
-async def main():
-    """Main CLI loop for the A2A-style LangGraph chatbot."""
+async def run_cli():
+    """Run the CLI interface."""
     print("=" * 80)
     print("A2A-Style LangGraph Trip Planner")
     print("=" * 80)
@@ -792,7 +969,9 @@ async def main():
     try:
         while True:
             try:
-                user_input = input("You: ").strip()
+                # Use asyncio.to_thread for input to avoid blocking the loop if needed
+                user_input = await asyncio.to_thread(input, "You: ")
+                user_input = user_input.strip()
                 
                 if not user_input:
                     continue
@@ -823,8 +1002,31 @@ async def main():
         await graph.cleanup()
 
 
+def main():
+    """Main entry point."""
+    # Check for server mode
+    if len(sys.argv) > 1 and sys.argv[1] == "--serve":
+        if not A2A_AVAILABLE:
+            print("Error: A2A libraries not found. Please install them to run in server mode.")
+            print("Install with: pip install a2a-sdk uvicorn")
+            return
+        
+        port = 9000
+        if len(sys.argv) > 2:
+            try:
+                port = int(sys.argv[2])
+            except ValueError:
+                pass
+        
+        # Run server (synchronous call to uvicorn.run)
+        serve_a2a(port)
+    else:
+        # Run CLI
+        try:
+            asyncio.run(run_cli())
+        except KeyboardInterrupt:
+            print("\nShutting down...")
+
+
 if __name__ == "__main__":
-    try:
-        asyncio.run(main())
-    except KeyboardInterrupt:
-        print("\nShutting down...")
+    main()
