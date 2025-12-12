@@ -1,0 +1,204 @@
+digraph TripPlannerFlow {
+    // Graph settings
+    rankdir=TB;
+    compound=true;
+    node [shape=box, style="rounded,filled", fontname="Arial", fontsize=10];
+    edge [fontname="Arial", fontsize=9];
+    
+    // Color scheme
+    // User layer: lightblue
+    // Frontend layer: lightgreen
+    // API layer: lightyellow
+    // Orchestrator layer: lightcoral
+    // Agent layer: lightpink
+    // MCP layer: lightcyan
+    // Database layer: lightgray
+    
+    // ===== USER LAYER =====
+    user [label="👤 User\n\n'Plan a trip to Goa\nfor Sarah's team'", fillcolor=lightblue, shape=oval];
+    
+    // ===== FRONTEND LAYER =====
+    subgraph cluster_frontend {
+        label="FRONTEND LAYER\n(Next.js + React)";
+        style=filled;
+        fillcolor=lightgreen;
+        
+        chat_component [label="Chat.tsx\n\nComponent:\n<CopilotChat>\n\nHook:\nuseCopilotChat()", fillcolor=lightgreen];
+        
+        copilotkit_wrapper [label="CopilotKit Wrapper\n\nComponent:\n<CopilotKit\n  runtimeUrl='/api/copilotkit'\n  agent='a2a_chat'>", fillcolor=lightgreen];
+        
+        ui_cards [label="UI Cards\n\nComponents:\n- TeamCard.tsx\n- FoodCard.tsx\n- TravelCard.tsx\n- AnalyticsCard.tsx\n\nState:\nuseState<TeamData>()\nuseState<FoodData>()\nuseState<TripData>()\nuseState<AnalyticsData>()", fillcolor=lightgreen];
+        
+        comm_timeline [label="Communication Timeline\n\nState:\nconst [comms, setComms] = useState()\n\nTracks:\n- send_message_to_a2a_agent calls\n- Agent responses\n- Status: pending → complete", fillcolor=lightgreen];
+    }
+    
+    // ===== API ROUTE LAYER =====
+    subgraph cluster_api {
+        label="API ROUTE LAYER\n(Next.js API Route)";
+        style=filled;
+        fillcolor=lightyellow;
+        
+        api_route [label="route.ts\n\nPath:\n/api/copilotkit\n\nFunction:\nPOST(request: NextRequest)", fillcolor=lightyellow];
+        
+        copilot_runtime [label="CopilotRuntime\n\nModule:\n@copilotkit/runtime\n\nClass:\nnew CopilotRuntime({\n  agents: { a2a_chat }\n})", fillcolor=lightyellow];
+        
+        a2a_middleware [label="A2AMiddlewareAgent\n\nModule:\n@ag-ui/a2a-middleware\n\nClass:\nnew A2AMiddlewareAgent({\n  orchestrationAgent,\n  agentUrls: [8001,8002,8003,8004]\n})\n\nInjected Tool:\nsend_message_to_a2a_agent()", fillcolor=lightyellow];
+        
+        http_agent [label="HttpAgent\n\nModule:\n@ag-ui/client\n\nClass:\nnew HttpAgent({\n  url: 'http://localhost:8000/api/copilotkit'\n})", fillcolor=lightyellow];
+    }
+    
+    // ===== ORCHESTRATOR LAYER =====
+    subgraph cluster_orchestrator {
+        label="ORCHESTRATOR LAYER\n(Python - Port 8000)";
+        style=filled;
+        fillcolor=lightcoral;
+        
+        orchestrator [label="orchestrator.py\n\nModule:\nag_ui_adk\n\nAgent:\nLlmAgent(\n  name='OrchestratorAgent',\n  model='gemini-2.5-pro',\n  instruction='Coordinate with 4 agents'\n)\n\nWrapper:\nADKAgent(adk_agent=orchestrator_llm)\n\nEndpoint:\nadd_adk_fastapi_endpoint(\n  app, orchestrator_agent,\n  '/api/copilotkit'\n)", fillcolor=lightcoral];
+        
+        orchestrator_reasoning [label="LLM Reasoning\n\nModel: Gemini 2.5 Pro\n\nTask Decomposition:\n1. Get team members\n2. Get food preferences\n3. Plan trip\n4. Get restaurant recommendations\n\nTool Selection:\nsend_message_to_a2a_agent()", fillcolor=lightcoral];
+    }
+    
+    // ===== SPECIALIZED AGENTS LAYER =====
+    subgraph cluster_agents {
+        label="SPECIALIZED AGENTS LAYER\n(A2A Servers - Python)";
+        style=filled;
+        fillcolor=lightpink;
+        
+        // Team Agent
+        team_agent [label="team_agent.py\n(Port 8001)\n\nModule:\na2a.server.apps\n\nAgent:\nLlmAgent(\n  name='team_agent',\n  model='gemini-2.0-flash',\n  tools=[run_cypher_query]\n)\n\nExecutor:\nA2aAgentExecutor(runner)\n\nServer:\nA2AStarletteApplication(\n  agent_card=public_agent_card\n)", fillcolor=lightpink];
+        
+        // Food Agent
+        food_agent [label="food_agent.py\n(Port 8002)\n\nModule:\na2a.server.apps\n\nAgent:\nLlmAgent(\n  name='food_agent',\n  model='gemini-2.0-flash',\n  tools=[run_sql_query]\n)\n\nExecutor:\nA2aAgentExecutor(runner)\n\nServer:\nA2AStarletteApplication(\n  agent_card=public_agent_card\n)", fillcolor=lightpink];
+        
+        // Travel Agent
+        travel_agent [label="travel_agent.py\n(Port 8003)\n\nModule:\na2a.server.apps\n\nAgent:\nLlmAgent(\n  name='travel_agent',\n  model='gemini-2.0-flash',\n  tools=[get_trip_recommendations]\n)\n\nExecutor:\nA2aAgentExecutor(runner)\n\nServer:\nA2AStarletteApplication(\n  agent_card=public_agent_card\n)", fillcolor=lightpink];
+        
+        // Analytics Agent
+        analytics_agent [label="analytics_agent.py\n(Port 8004)\n\nModule:\na2a.server.apps\n\nAgent:\nLlmAgent(\n  name='analytics_agent',\n  model='gemini-2.0-flash',\n  tools=[query_victorialogs]\n)\n\nExecutor:\nA2aAgentExecutor(runner)\n\nServer:\nA2AStarletteApplication(\n  agent_card=public_agent_card\n)", fillcolor=lightpink];
+    }
+    
+    // ===== MCP LAYER =====
+    subgraph cluster_mcp {
+        label="MCP LAYER\n(Model Context Protocol - Python)";
+        style=filled;
+        fillcolor=lightcyan;
+        
+        mcp_server [label="mcp_server.py\n\nModule:\nmcp.server.fastmcp\n\nServer:\nmcp = FastMCP('TripPlanner')\n\nTools:\n@mcp.tool()\ndef run_cypher_query(query: str)\n\n@mcp.tool()\ndef run_sql_query(query: str)\n\n@mcp.tool()\ndef query_victorialogs(query: str)\n\n@mcp.tool()\ndef get_trip_recommendations(...)", fillcolor=lightcyan];
+        
+        db_utils [label="db_utils.py\n\nFunctions:\nget_neo4j_driver()\nget_postgres_connection()\n\nConnections:\n- Neo4j driver\n- psycopg2 connection", fillcolor=lightcyan];
+    }
+    
+    // ===== DATABASE LAYER =====
+    subgraph cluster_databases {
+        label="DATABASE & EXTERNAL API LAYER";
+        style=filled;
+        fillcolor=lightgray;
+        
+        neo4j [label="Neo4j\n(Graph Database)\n\nSchema:\n- Employee nodes\n- Team nodes\n- WORKS_IN relationships\n- LEADS relationships\n- MANAGES relationships\n\nQuery Example:\nMATCH (sarah:Employee)\n  -[:LEADS]->(t:Team)\nMATCH (e:Employee)\n  -[:WORKS_IN]->(t)\nRETURN e.name, e.email", fillcolor=lightgray];
+        
+        postgres [label="PostgreSQL\n(Relational Database)\n\nTables:\n- employee_food_preferences\n- dietary_restrictions\n- food_allergies\n- menu_items\n- cuisines\n- venues\n\nQuery Example:\nSELECT dr.employee_email,\n  ARRAY_AGG(dr.restriction_type)\nFROM dietary_restrictions dr\nWHERE employee_email ILIKE ANY(...)\nGROUP BY employee_email", fillcolor=lightgray];
+        
+        victorialogs [label="VictoriaLogs\n(Log Analytics)\n\nLog Types:\n- restaurant_recommendation\n- user_activity\n- trip_recommendation\n- system_metrics\n\nQuery Example:\nlog_type:restaurant_recommendation\n  AND city:Goa\n  AND vegetarian_friendly:true\n  AND vegan_options:true", fillcolor=lightgray];
+        
+        openweather [label="OpenWeather API\n(External Service)\n\nEndpoint:\napi.openweathermap.org/data/2.5/forecast\n\nParameters:\n- q: location (Goa)\n- appid: API key\n- units: metric\n\nResponse:\n- Weather forecasts\n- Temperature\n- Humidity\n- Wind speed", fillcolor=lightgray];
+    }
+    
+    // ===== RESPONSE DATA =====
+    team_response [label="Team Data Response\n\n{\n  'members': [\n    {name: 'Alice Johnson',\n     email: 'alice@example.com'},\n    {name: 'Bob Smith',\n     email: 'bob@example.com'},\n    {name: 'Charlie Brown',\n     email: 'charlie@example.com'}\n  ]\n}", fillcolor=white, shape=note];
+    
+    food_response [label="Food Data Response\n\n{\n  'preferences': [\n    {email: 'alice@example.com',\n     preferences: ['Indian'],\n     restrictions: ['vegetarian']},\n    {email: 'bob@example.com',\n     preferences: ['Italian'],\n     allergies: ['peanuts']},\n    {email: 'charlie@example.com',\n     preferences: ['Chinese'],\n     restrictions: ['vegan']}\n  ]\n}", fillcolor=white, shape=note];
+    
+    travel_response [label="Travel Data Response\n\n{\n  'location': 'Goa',\n  'trip_details': {\n    duration_days: 3,\n    num_people: 3,\n    preferences: ['food', 'culture']\n  },\n  'weather_forecast': {\n    summary: 'clear sky, 28°C'\n  },\n  'recommendations': [...]\n}", fillcolor=white, shape=note];
+    
+    analytics_response [label="Analytics Data Response\n\n{\n  'query': 'log_type:restaurant...',\n  'total_results': 8,\n  'logs': [\n    {restaurant_name: 'Green Leaf',\n     cuisine_type: 'Indian',\n     vegetarian_friendly: true,\n     rating: 4.5}\n  ]\n}", fillcolor=white, shape=note];
+    
+    final_synthesis [label="Final Synthesized Response\n\n'Based on the information gathered:\n\n**Team**: Sarah's team has 3 members\n- Alice (vegetarian, likes Indian)\n- Bob (peanut allergy, likes Italian)\n- Charlie (vegan, likes Chinese)\n\n**Trip to Goa** (3 days):\n- Weather: Sunny 28°C ☀️\n- Activities: Beaches, Old Goa churches\n- Restaurants: 8 vegetarian/vegan options\n\n**Recommendations**:\n- Book beach resort for group\n- Dinner at Green Leaf Café\n- Visit spice plantations\n\nHave a wonderful trip! 🏖️'", fillcolor=white, shape=note];
+    
+    // ===== MAIN FLOW =====
+    user -> chat_component [label="1. User types\nmessage"];
+    chat_component -> copilotkit_wrapper [label="2. Message sent\nto CopilotKit"];
+    copilotkit_wrapper -> api_route [label="3. HTTP POST\n/api/copilotkit\n\n{messages: [...]}"];
+    
+    api_route -> copilot_runtime [label="4. Initialize\nruntime"];
+    copilot_runtime -> a2a_middleware [label="5. Get agent:\na2a_chat"];
+    a2a_middleware -> http_agent [label="6. Forward to\norchestrator"];
+    http_agent -> orchestrator [label="7. HTTP POST\nhttp://localhost:8000\n/api/copilotkit\n\nProtocol: AG-UI"];
+    
+    orchestrator -> orchestrator_reasoning [label="8. LLM processes\nuser query"];
+    
+    // ===== AGENT CALLS =====
+    // Team Agent Flow
+    orchestrator_reasoning -> team_agent [label="9. send_message_to_a2a_agent(\n  agentName='team_agent',\n  task='Get ALL members in\n  Sarah's team with emails'\n)\n\nHTTP POST\nhttp://localhost:8001\n\nProtocol: A2A", color=blue, fontcolor=blue];
+    
+    team_agent -> mcp_server [label="10. Invoke MCP tool:\nrun_cypher_query(\n  query='MATCH (sarah:Employee)\n    -[:LEADS]->(t:Team)...'\n)", color=blue];
+    
+    mcp_server -> db_utils [label="11. Get Neo4j driver:\nget_neo4j_driver()", color=blue];
+    db_utils -> neo4j [label="12. Execute Cypher query", color=blue];
+    neo4j -> db_utils [label="13. Return results:\n[(Alice, alice@...),\n (Bob, bob@...),\n (Charlie, charlie@...)]", color=blue];
+    db_utils -> mcp_server [label="14. Return to MCP", color=blue];
+    mcp_server -> team_agent [label="15. Return to agent", color=blue];
+    team_agent -> team_response [label="16. Format JSON\nresponse", color=blue];
+    team_response -> orchestrator_reasoning [label="17. A2A Response\nto orchestrator\n\nJSON with 3 members", color=blue, fontcolor=blue];
+    
+    // Food Agent Flow
+    orchestrator_reasoning -> food_agent [label="18. send_message_to_a2a_agent(\n  agentName='food_agent',\n  task='Get preferences for\n  alice@..., bob@..., charlie@...'\n)\n\nHTTP POST\nhttp://localhost:8002\n\nProtocol: A2A", color=green, fontcolor=green];
+    
+    food_agent -> mcp_server [label="19. Invoke MCP tool:\nrun_sql_query(\n  query='SELECT ... FROM\n  dietary_restrictions...'\n)", color=green];
+    
+    mcp_server -> db_utils [label="20. Get Postgres connection:\nget_postgres_connection()", color=green];
+    db_utils -> postgres [label="21. Execute SQL query", color=green];
+    postgres -> db_utils [label="22. Return results:\n[(alice@..., vegetarian),\n (bob@..., peanut allergy),\n (charlie@..., vegan)]", color=green];
+    db_utils -> mcp_server [label="23. Return to MCP", color=green];
+    mcp_server -> food_agent [label="24. Return to agent", color=green];
+    food_agent -> food_response [label="25. Format JSON\nresponse", color=green];
+    food_response -> orchestrator_reasoning [label="26. A2A Response\nto orchestrator\n\nJSON with preferences", color=green, fontcolor=green];
+    
+    // Travel Agent Flow
+    orchestrator_reasoning -> travel_agent [label="27. send_message_to_a2a_agent(\n  agentName='travel_agent',\n  task='Plan trip to Goa for 3 people\n  with preferences: food, culture'\n)\n\nHTTP POST\nhttp://localhost:8003\n\nProtocol: A2A", color=purple, fontcolor=purple];
+    
+    travel_agent -> mcp_server [label="28. Invoke MCP tool:\nget_trip_recommendations(\n  location='Goa',\n  num_people=3,\n  preferences='food,culture'\n)", color=purple];
+    
+    mcp_server -> openweather [label="29. HTTP GET\napi.openweathermap.org\n/data/2.5/forecast\n?q=Goa&appid=...&units=metric", color=purple];
+    openweather -> mcp_server [label="30. Return weather data:\n{forecasts: [...],\n temp: 28°C,\n weather: 'clear sky'}", color=purple];
+    mcp_server -> travel_agent [label="31. Return trip plan\nwith weather data", color=purple];
+    travel_agent -> travel_response [label="32. Format JSON\nresponse", color=purple];
+    travel_response -> orchestrator_reasoning [label="33. A2A Response\nto orchestrator\n\nJSON with trip details", color=purple, fontcolor=purple];
+    
+    // Analytics Agent Flow
+    orchestrator_reasoning -> analytics_agent [label="34. send_message_to_a2a_agent(\n  agentName='analytics_agent',\n  task='Get restaurants in Goa\n  with vegetarian_friendly:true'\n)\n\nHTTP POST\nhttp://localhost:8004\n\nProtocol: A2A", color=red, fontcolor=red];
+    
+    analytics_agent -> mcp_server [label="35. Invoke MCP tool:\nquery_victorialogs(\n  query='log_type:restaurant_recommendation\n  AND city:Goa\n  AND vegetarian_friendly:true'\n)", color=red];
+    
+    mcp_server -> victorialogs [label="36. Execute LogsQL query", color=red];
+    victorialogs -> mcp_server [label="37. Return logs:\n[{restaurant_name: 'Green Leaf',\n  rating: 4.5,\n  vegetarian_friendly: true}, ...]", color=red];
+    mcp_server -> analytics_agent [label="38. Return to agent", color=red];
+    analytics_agent -> analytics_response [label="39. Format JSON\nresponse", color=red];
+    analytics_response -> orchestrator_reasoning [label="40. A2A Response\nto orchestrator\n\nJSON with 8 restaurants", color=red, fontcolor=red];
+    
+    // Synthesis and Response
+    orchestrator_reasoning -> final_synthesis [label="41. Synthesize all responses\nfrom 4 agents"];
+    final_synthesis -> orchestrator [label="42. Generate final\nresponse"];
+    orchestrator -> http_agent [label="43. Return via AG-UI\nprotocol"];
+    http_agent -> a2a_middleware [label="44. Return to\nmiddleware"];
+    a2a_middleware -> copilot_runtime [label="45. Return to\nruntime"];
+    copilot_runtime -> api_route [label="46. Return to\nAPI route"];
+    api_route -> copilotkit_wrapper [label="47. Stream response\nto frontend"];
+    
+    // Frontend Rendering
+    copilotkit_wrapper -> chat_component [label="48. Display in chat"];
+    chat_component -> ui_cards [label="49. Extract JSON data\nfrom messages\n\nuseEffect(() => {\n  if (parsed.members)\n    setTeamData(parsed)\n  if (parsed.preferences)\n    setFoodData(parsed)\n  ...\n})"];
+    ui_cards -> chat_component [label="50. Render cards:\n- TeamCard\n- FoodCard\n- TravelCard\n- AnalyticsCard"];
+    
+    chat_component -> comm_timeline [label="51. Track A2A calls:\n- Orchestrator → team_agent\n- team_agent → Orchestrator ✓\n- Orchestrator → food_agent\n- ...\n\nsetComms([...])"];
+    
+    // Legend
+    subgraph cluster_legend {
+        label="LEGEND";
+        style=filled;
+        fillcolor=white;
+        
+        legend_protocols [label="PROTOCOLS:\n\nAG-UI: Agent-UI Protocol\n(Frontend ↔ Orchestrator)\n\nA2A: Agent-to-Agent Protocol\n(Orchestrator ↔ Specialized Agents)\n\nMCP: Model Context Protocol\n(Agents ↔ Data Sources)", shape=note, fillcolor=lightyellow];
+        
+        legend_colors [label="COLOR CODING:\n\nBlue: Team Agent Flow\nGreen: Food Agent Flow\nPurple: Travel Agent Flow\nRed: Analytics Agent Flow", shape=note, fillcolor=lightcyan];
+    }
+}

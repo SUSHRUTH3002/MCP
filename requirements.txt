@@ -13,3 +13,13 @@ flask-cors
 langgraph>=0.2.0
 langchain>=0.3.0
 langchain-core>=0.3.0
+langchain-openai>=0.2.0
+
+# Distributed Agents Dependencies
+ag-ui-adk>=0.0.1
+a2a>=0.1.0
+a2a-sdk[http-server]
+google-adk>=0.1.0
+litellm>=1.0.0
+fastapi>=0.115.0
+uvicorn>=0.30.0
