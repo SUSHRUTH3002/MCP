@@ -1,206 +1,421 @@
-# Trip Planner MCP PoC
+# Distributed AI Trip Planner
 
-This is a Proof of Concept for a Trip Planner application using the Model Context Protocol (MCP), Postgres, and Neo4j. It demonstrates how an Orchestrator Agent can coordinate with specialized agents (Team, Food, Travel) to answer complex queries.
+A production-grade multi-agent AI system that orchestrates specialized agents to automate intelligent trip planning. Built with **Next.js**, **Python**, **Google Gemini LLM**, and integrates **Neo4j**, **PostgreSQL**, **VictoriaLogs**, and **OpenWeather API** through a unified conversational interface.
 
-## Prerequisites
+## 🌟 Key Features
 
-1.  **Docker Desktop**: Ensure Docker is installed and running.
-2.  **Python 3.10+**: Ensure Python is installed.
+- **🤖 Multi-Agent Orchestration**: 4 specialized AI agents (Team, Food, Travel, Analytics) coordinated by central orchestrator
+- **🔗 3-Layer Protocol Integration**: AG-UI (UI-Agent), A2A (Agent-to-Agent), MCP (Data Access)
+- **💬 Real-time Streaming Chat**: Interactive conversational interface with live agent status updates
+- **📊 Dynamic Data Visualization**: Specialized cards for teams, food preferences, travel plans, and analytics
+- **👥 Human-in-the-Loop**: Interactive forms for user input during agent workflows
+- **🌐 Multi-Database Integration**: Unified access to Neo4j, PostgreSQL, VictoriaLogs, and external APIs
+- **⚡ Microservices Architecture**: Independent agents running on separate ports (8000-8004)
+- **🎯 Intelligent Task Decomposition**: LLM-powered query analysis and agent delegation
 
-## Setup
+## 🏗️ System Architecture
 
-1.  **Start the Databases**:
-    Open a terminal in this folder and run:
-    ```bash
-    docker-compose up -d
-    ```
-    This will start:
-    - Postgres (port 5432) - Food preferences and trip data
-    - Neo4j (ports 7474, 7687) - Employee organizational graph
-    - VictoriaLogs (port 9428) - System logs and analytics
-
-2.  **Create Virtual Environment**:
-    ```bash
-    python -m venv venv
-    # Windows
-    venv\Scripts\activate
-    # Mac/Linux
-    # source venv/bin/activate
-    ```
-
-3.  **Install Dependencies**:
-    ```bash
-    pip install -r requirements.txt
-    ```
-
-4.  **Configure Environment Variables**:
-    Copy `.env.example` to `.env` and add your API keys:
-    ```bash
-    # Windows
-    copy .env.example .env
-    # Mac/Linux
-    # cp .env.example .env
-    ```
-    Edit `.env` and add:
-    - `GOOGLE_API_KEY`: Get from https://makersuite.google.com/app/apikey
-    - `OPENWEATHER_API_KEY`: Get from https://openweathermap.org/api (free tier)
-
-5.  **Seed Neo4j Data**:
-    The Postgres data is seeded automatically. For Neo4j, run this script once:
-    ```bash
-    python src/db_utils.py
-    ```
-
-6.  **Seed VictoriaLogs Data (Optional)**:
-    Populate VictoriaLogs with 30 days of historical system logs:
-    ```bash
-    python data/victorialogs_init.py
-    ```
-
-## Running the Application
-
-### Option 1: Test Trip Recommendations Tool
-Test the new trip recommendations tool with real-time weather data:
-```bash
-python test_trip_recommendations.py
+```
+┌─────────────────────────────────────────────────────────────┐
+│                 FRONTEND (Next.js + React)                   │
+│  • Real-time chat with CopilotKit                            │
+│  • Dynamic data cards (Team, Food, Travel, Analytics)        │
+│  • Agent communication timeline visualization                │
+└─────────────────────────────────────────────────────────────┘
+                            ↕ AG-UI Protocol
+┌─────────────────────────────────────────────────────────────┐
+│            API ROUTE (/api/copilotkit/route.ts)              │
+│  • A2AMiddlewareAgent (protocol bridge)                      │
+│  • HttpAgent (orchestrator connection)                       │
+└─────────────────────────────────────────────────────────────┘
+                            ↕ AG-UI Protocol
+┌─────────────────────────────────────────────────────────────┐
+│         ORCHESTRATOR (Port 8000) - Google Gemini             │
+│  • Task analysis & decomposition                             │
+│  • Agent coordination & synthesis                            │
+│  • LLM-powered decision making                               │
+└─────────────────────────────────────────────────────────────┘
+                            ↕ A2A Protocol
+┌─────────────────────────────────────────────────────────────┐
+│               SPECIALIZED AGENTS (A2A Servers)               │
+│  📋 Team Agent (Port 8001) → Neo4j (org data)                │
+│  🍽️  Food Agent (Port 8002) → PostgreSQL (preferences)       │
+│  ✈️  Travel Agent (Port 8003) → Weather API + trip planning  │
+│  📊 Analytics Agent (Port 8004) → VictoriaLogs (insights)    │
+└─────────────────────────────────────────────────────────────┘
+                            ↕ MCP Protocol
+┌─────────────────────────────────────────────────────────────┐
+│                   DATA LAYER (MCP Server)                    │
+│  • run_cypher_query (Neo4j)                                  │
+│  • run_sql_query (PostgreSQL)                                │
+│  • query_victorialogs (VictoriaLogs)                         │
+│  • get_trip_recommendations (OpenWeather API)                │
+└─────────────────────────────────────────────────────────────┘
 ```
 
-### Option 2: Orchestrator (Simulated)
-Run the hardcoded orchestrator to see the agent workflow without an API key:
+## 📋 Prerequisites
+
+1.  **Docker Desktop**: Ensure Docker is installed and running
+2.  **Node.js 18+**: For frontend application
+3.  **Python 3.10+**: For backend agents and orchestrator
+
+## 🚀 Quick Start
+
+### 1. Start Databases
 ```bash
-python src/orchestrator.py
+docker-compose up -d
+```
+This starts:
+- **Neo4j** (ports 7474, 7687) - Employee organizational graph
+- **PostgreSQL** (port 5432) - Food preferences and trip data
+- **VictoriaLogs** (port 9428) - System logs and analytics
+
+### 2. Setup Python Environment
+```bash
+python -m venv venv
+source venv/bin/activate  # Mac/Linux
+# venv\Scripts\activate    # Windows
+
+pip install -r requirements.txt
 ```
 
-### Option 3: Chatbot (Single Agent)
-Run the interactive chatbot (requires Google API Key):
+### 3. Configure Environment Variables
+```bash
+cp .env.example .env
+```
+Edit `.env` and add:
+```env
+GOOGLE_API_KEY=your-gemini-api-key        # Get from https://makersuite.google.com/app/apikey
+OPENWEATHER_API_KEY=your-openweather-key  # Get from https://openweathermap.org/api
+```
 
-1.  Create a `.env` file in the root folder:
-    ```
-    GOOGLE_API_KEY=your-gemini-api-key
-    OPENWEATHER_API_KEY=your-openweather-api-key
-    ```
-    Get free OpenWeather API key from: https://openweathermap.org/api (1000 calls/day free)
-    
-2.  Run the chatbot:
-    ```bash
-    python src/chatbot.py
-    ```
+### 4. Seed Databases
+```bash
+# Seed Neo4j with organizational data
+python src/db_utils.py
 
-### Option 4: A2A Chatbot (Multi-Agent System) ✨ **RECOMMENDED**
-Run the advanced multi-agent system where an Orchestrator coordinates with specialized Team, Food, and Travel agents:
+# Seed VictoriaLogs with historical logs (optional)
+python data/victorialogs_init.py
+```
 
-1.  Ensure `.env` has your `GOOGLE_API_KEY` and `OPENWEATHER_API_KEY`.
-2.  Run the A2A chatbot:
-    ```bash
-    python src/a2a_chatbot.py
-    ```
-    
-**Features:**
-- 🤖 **Intelligent Agent Orchestration**: Automatically routes queries to specialized agents (Team, Food, Travel)
-- 💬 **Conversational Context**: Maintains chat history across sessions (`chat_history.json`)
-- 🔄 **Parallel Processing**: Multiple agents work together to provide comprehensive responses
-- 🎯 **Smart Query Understanding**: Uses Gemini AI to analyze and decompose complex travel planning requests
-- 🌐 **Full MCP Integration**: Seamless access to Neo4j, Postgres, Weather API, and Country Info API
+### 5. Setup Frontend
+```bash
+cd frontend-new
+npm install
+```
 
-The A2A chatbot is **fully functional** and provides the most advanced trip planning experience with multi-agent collaboration.
+### 6. Run the Complete System 🎉
+```bash
+cd frontend-new
+npm run dev:all
+```
 
-### Option 5: Web Application 🌐 **NEW & INTERACTIVE**
-Run the beautiful web interface with real-time agent visualization:
+This single command launches **all 6 services concurrently**:
+- 🎯 Orchestrator (port 8000)
+- 📋 Team Agent (port 8001)
+- 🍽️  Food Agent (port 8002)
+- ✈️  Travel Agent (port 8003)
+- 📊 Analytics Agent (port 8004)
+- 🌐 Next.js Frontend (port 3000)
 
-1.  Ensure all services are running: `docker-compose up -d`
-2.  Ensure `.env` has your API keys
-3.  Start the web server:
-    ```bash
-    python src/web_app.py
-    ```
-4.  Open browser to: `http://localhost:5000`
+**Access the app**: Open `http://localhost:3000` in your browser
 
-**Features:**
-- 🎨 **Modern UI**: Beautiful dark-themed chat interface
-- ⚡ **Real-time Updates**: Watch agents work and see tool calls live
-- 📊 **Progress Visualization**: See decision-making process unfold
-- 💡 **Quick Suggestions**: Pre-built queries to get started
-- 📱 **Responsive Design**: Works on desktop, tablet, and mobile
-- 🔄 **Message History**: All conversations persist in the session
+## 💬 Example Queries
 
-See `WEB_APP_GUIDE.md` for detailed documentation.
+Try these in the chat interface:
 
-## How it Works
+### Team & Organization
+- "Who are the members of Sarah's team?"
+- "Get all employees under Bob Chen with their roles"
+- "Show me the Alpha Team members and their emails"
 
-### Core Components
+### Food Preferences
+- "What are Alice Johnson's food preferences?"
+- "Find all employees with vegetarian restrictions"
+- "Get food allergies for bob@example.com"
 
-1.  **`src/mcp_server.py`**: The MCP Server exposing multiple tools:
-    *   `run_cypher_query`: Execute raw Cypher queries against Neo4j (employee org graph).
-    *   `run_sql_query`: Execute raw SQL queries against Postgres (food preferences, trip data).
-    *   `get_trip_recommendations`: Get comprehensive travel recommendations with real-time weather data, customizable preferences, dates, group size, and budget.
-    *   `get_country_info`: Get country information (currency, languages) from RestCountries API.
-    *   `query_victorialogs`: Query system logs and analytics from VictoriaLogs.
+### Trip Planning
+- "Plan a weekend trip to Paris"
+- "Plan a 5-day trip to Goa for 3 people with preferences: food, culture, relaxation"
+- "I want to visit Udaipur from December 20-25 with a budget of $1000"
 
-2.  **`src/orchestrator.py`**: Basic orchestrator with simulated agent workflow (no API key needed).
+### Combined Queries (Multi-Agent)
+- "Get Sarah's team members and plan a trip to Goa considering their food preferences"
+- "Find vegetarian-friendly restaurants in Mumbai for 5 people"
+- "Plan a team outing to Jaipur for all members of the Beta Team"
 
-3.  **`src/a2a_chatbot.py`**: **Advanced Multi-Agent System** ✨
-    *   **Orchestrator Agent**: Analyzes user queries and coordinates specialized agents
-    *   **Team Agent**: Handles employee data queries using Neo4j graph database
-    *   **Food Agent**: Manages food preferences and dietary requirements from Postgres
-    *   **Travel Agent**: Provides comprehensive trip planning with weather and location data
-    *   **Analytics Agent**: Queries system logs and provides insights from VictoriaLogs
-    *   **Intelligent Routing**: Uses Gemini AI to determine which agents are needed for each query
-    *   **Context Aware**: Maintains conversation history and builds on previous interactions
-    *   **Parallel Execution**: Multiple agents can work simultaneously for complex queries
+### Analytics
+- "What restaurants in Goa have vegetarian options?"
+- "Show me system logs from the last 24 hours"
+- "What are the most popular trip destinations?"
 
-4.  **`src/chatbot.py`**: Single-agent chatbot for basic interactions.
+## 🔧 Component Details
 
-## Project Structure
+### Frontend (`frontend-new/`)
+**Tech Stack**: Next.js, React, TypeScript, TailwindCSS, CopilotKit
 
-*   `docker-compose.yml`: Database configuration.
-*   `data/`: Initialization scripts for databases.
-*   `src/`: Source code.
-    *   `mcp_server.py`: The MCP tool provider with database query tools.
-    *   `orchestrator.py`: Basic orchestrator with simulated workflow.
-    *   `db_utils.py`: Database connection helpers.
-    *   **`a2a_chatbot.py`**: **Advanced multi-agent chatbot system** ✨ (Fully functional)
-    *   **`web_app.py`**: **Web application with interactive UI** 🌐 (NEW!)
-    *   `chatbot.py`: Single-agent chatbot for basic use.
-*   `test_trip_recommendations.py`: Test script for trip recommendations tool.
-*   `TRIP_RECOMMENDATIONS_GUIDE.md`: Comprehensive guide for using trip recommendations.
-*   `VICTORIALOGS_GUIDE.md`: Complete guide for VictoriaLogs integration and analytics.
-*   `WEB_APP_GUIDE.md`: Complete guide for the web application with screenshots and examples.
-*   `ARCHITECTURE.md`: Detailed system architecture documentation.
-*   `AGENT_UPDATES.md`: Agent implementation updates and changes.
-*   `.env.example`: Template for environment variables.
+**Key Components**:
+- `Chat.tsx` - Main chat interface with message streaming
+- `TripForm.tsx` - Human-in-the-loop form for trip details
+- `TeamCard.tsx` - Displays team member information
+- `FoodCard.tsx` - Shows food preferences and restrictions
+- `TravelCard.tsx` - Trip plans with weather and recommendations
+- `AnalyticsCard.tsx` - Restaurant recommendations and logs
 
-## New Features
+**API Integration**:
+- `/app/api/copilotkit/route.ts` - CopilotRuntime with A2A middleware
 
-### 🌦️ Real-Time Weather Integration
-The `get_trip_recommendations` tool now fetches live weather data from OpenWeatherMap API:
-- Current conditions and 5-day forecast
-- Temperature, humidity, wind speed
-- Weather-based packing tips
-- Automatic location geocoding
+### Orchestrator (`src/distributed/orchestrator.py`)
+**Framework**: Google ADK + FastAPI
 
-### 🎯 Smart Trip Planning
-- **Customizable Preferences**: adventure, food, culture, relaxation, shopping, nature
-- **Group Travel Support**: Tips for traveling with multiple people
-- **Budget-Aware**: Recommendations based on budget constraints
-- **Date Flexibility**: Auto-defaults to upcoming weekend if dates not specified
-- **External Resources**: Links to TripAdvisor, Google Maps, Booking.com, WikiTravel
+**Responsibilities**:
+- Analyzes user queries with Gemini LLM
+- Decomposes tasks and delegates to specialized agents
+- Synthesizes responses from multiple agents
+- Manages conversation flow
 
-### 📊 Example Queries You Can Try (A2A Chatbot)
+**Tools**:
+- `send_message_to_a2a_agent` - Delegate tasks to specialized agents
+- `gather_trip_details` - Trigger human-in-the-loop form
 
-1. **Basic Trip**: "Plan a weekend trip to Paris"
-2. **Detailed Planning**: "Plan a 5-day adventure trip to Udaipur from 2025-12-20 to 2025-12-25 for 4 people with preferences: adventure, nature, food. Budget is 5000 INR per person"
-3. **Group Trip**: "We are 8 friends planning a relaxation and shopping trip to Bali"
-4. **Team Outing**: "Get my team members and plan a 3-day team outing to Goa considering everyone's food preferences"
-5. **Multi-Agent Query**: "Who are the employees under Bob Chen and what are their food preferences? Plan a team dinner in San Francisco"
-6. **Complex Planning**: "I want to organize a corporate retreat to Jaipur for 15 people next month with cultural activities"
-7. **Analytics**: "What are the most popular trip destinations in the last month?"
-8. **User Activity**: "Show me Alice Johnson's recent activity"
-9. **System Health**: "How is the system performing today?"
-10. **Trends**: "What trip preferences are most common?"
+### Specialized Agents (`src/distributed/`)
 
-### 🔧 Advanced Database Queries
-- **`run_cypher_query`**: Execute raw Cypher queries for complex Neo4j graph traversals
-- **`run_sql_query`**: Execute raw SQL queries for flexible Postgres data retrieval
-- Full schema documentation in tool descriptions
+#### Team Agent (Port 8001)
+- **Database**: Neo4j (graph database)
+- **Purpose**: Employee and organizational data queries
+- **MCP Tools**: `run_cypher_query`
+- **Example**: "MATCH (e:Employee)-[:WORKS_IN]->(t:Team) WHERE t.name='Alpha' RETURN e"
 
-For detailed usage instructions, see `TRIP_RECOMMENDATIONS_GUIDE.md`.
+#### Food Agent (Port 8002)
+- **Database**: PostgreSQL
+- **Purpose**: Food preferences, dietary restrictions, allergies
+- **MCP Tools**: `run_sql_query`
+- **Example**: "SELECT * FROM dietary_restrictions WHERE employee_email='alice@example.com'"
+
+#### Travel Agent (Port 8003)
+- **External APIs**: OpenWeather API, Country Info API
+- **Purpose**: Trip planning with real-time weather data
+- **MCP Tools**: `get_trip_recommendations`, `get_country_info`
+- **Features**: Weather forecasts, activity recommendations, packing tips
+
+#### Analytics Agent (Port 8004)
+- **Database**: VictoriaLogs
+- **Purpose**: System logs, restaurant recommendations, usage analytics
+- **MCP Tools**: `query_victorialogs`
+- **Example**: "log_type:restaurant_recommendation AND city:Goa AND vegetarian_friendly:true"
+
+### MCP Server (`src/mcp_server.py`)
+**Framework**: FastMCP
+
+**Exposed Tools**:
+```python
+@mcp.tool()
+run_cypher_query(query: str) -> dict
+    """Execute Cypher query against Neo4j"""
+
+@mcp.tool()
+run_sql_query(query: str) -> dict
+    """Execute SQL query against PostgreSQL"""
+
+@mcp.tool()
+query_victorialogs(query: str, limit: int) -> dict
+    """Query VictoriaLogs with LogsQL syntax"""
+
+@mcp.tool()
+get_trip_recommendations(location: str, num_people: int, preferences: str) -> dict
+    """Get trip recommendations with real-time weather"""
+
+@mcp.tool()
+get_country_info(country_name: str) -> dict
+    """Get country metadata (currency, languages, etc.)"""
+```
+
+## 🔄 Request Flow Example
+
+**User Query**: "Plan a trip to Goa for Sarah's team"
+
+1. **Frontend** → User types message in chat
+2. **API Route** → Forwards to orchestrator via AG-UI protocol
+3. **Orchestrator** → Gemini LLM analyzes query and decides to:
+   - Call Team Agent to get Sarah's team members
+   - Call Food Agent to get dietary preferences
+   - Call Travel Agent to plan trip
+   - Call Analytics Agent to find restaurants
+4. **Team Agent** → Executes Cypher query on Neo4j → Returns team data
+5. **Food Agent** → Executes SQL query on PostgreSQL → Returns preferences
+6. **Travel Agent** → Calls OpenWeather API → Returns trip plan with weather
+7. **Analytics Agent** → Queries VictoriaLogs → Returns restaurant recommendations
+8. **Orchestrator** → Synthesizes all responses into cohesive trip plan
+9. **Frontend** → Displays results in specialized cards + final message
+
+**UI Updates During Execution**:
+- Green cards: "Orchestrator → team_agent" (outgoing request)
+- Blue cards: "team_agent → Orchestrator ✓" (completed response)
+- Data cards: TeamCard, FoodCard, TravelCard, AnalyticsCard populate in real-time
+
+## 📦 Project Structure
+
+```
+MCP/
+├── frontend-new/                    # Next.js Frontend Application
+│   ├── app/
+│   │   ├── api/copilotkit/
+│   │   │   └── route.ts            # API route with A2A middleware
+│   │   ├── page.tsx                # Main page
+│   │   └── layout.tsx
+│   ├── components/
+│   │   ├── Chat.tsx                # Main chat interface
+│   │   ├── TripForm.tsx            # Human-in-the-loop form
+│   │   ├── TeamCard.tsx            # Team data visualization
+│   │   ├── FoodCard.tsx            # Food preferences card
+│   │   ├── TravelCard.tsx          # Trip plan card
+│   │   └── AnalyticsCard.tsx       # Analytics & restaurants
+│   └── package.json                # npm run dev:all script
+│
+├── src/
+│   ├── distributed/                # Distributed Agent System
+│   │   ├── orchestrator.py         # Central coordinator (port 8000)
+│   │   ├── team_agent.py           # Team/org agent (port 8001)
+│   │   ├── food_agent.py           # Food preferences (port 8002)
+│   │   ├── travel_agent.py         # Trip planning (port 8003)
+│   │   └── analytics_agent.py      # Analytics/logs (port 8004)
+│   ├── mcp_server.py               # MCP tool server
+│   └── db_utils.py                 # Database utilities
+│
+├── data/
+│   ├── neo4j_init.cypher           # Neo4j seed data
+│   ├── postgres_init.sql           # PostgreSQL seed data
+│   └── victorialogs_init.py        # VictoriaLogs seed script
+│
+├── docker-compose.yml              # Database orchestration
+├── requirements.txt                # Python dependencies
+├── END_TO_END_FLOW_DOCUMENTATION.md # Complete flow documentation
+├── ARCHITECTURE.md                 # System architecture details
+└── README.md                       # This file
+```
+
+## 🎯 Protocol Details
+
+### AG-UI Protocol (Frontend ↔ Orchestrator)
+- **Purpose**: UI-Agent communication
+- **Features**: Streaming responses, action invocation, structured output
+- **Implementation**: CopilotKit + AG-UI ADK
+
+### A2A Protocol (Orchestrator ↔ Agents)
+- **Purpose**: Agent-to-agent communication
+- **Features**: Task delegation, JSON responses, status tracking
+- **Implementation**: A2A SDK + A2A Middleware
+
+### MCP Protocol (Agents ↔ Data Sources)
+- **Purpose**: Standardized data access
+- **Features**: Type-safe tools, error handling, connection pooling
+- **Implementation**: FastMCP + Tool decorators
+
+## 🛠️ Development Commands
+
+### Run Everything (Recommended)
+```bash
+cd frontend-new
+npm run dev:all
+```
+
+### Run Services Individually
+
+**Backend Agents**:
+```bash
+# Terminal 1: Orchestrator
+python src/distributed/orchestrator.py
+
+# Terminal 2: Team Agent
+python src/distributed/team_agent.py
+
+# Terminal 3: Food Agent
+python src/distributed/food_agent.py
+
+# Terminal 4: Travel Agent
+python src/distributed/travel_agent.py
+
+# Terminal 5: Analytics Agent
+python src/distributed/analytics_agent.py
+```
+
+**Frontend**:
+```bash
+cd frontend-new
+npm run dev
+```
+
+### Database Management
+```bash
+# Start databases
+docker-compose up -d
+
+# Stop databases
+docker-compose down
+
+# View logs
+docker-compose logs -f
+
+# Reset databases
+docker-compose down -v
+docker-compose up -d
+python src/db_utils.py
+python data/victorialogs_init.py
+```
+
+## 📚 Documentation
+
+- **[END_TO_END_FLOW_DOCUMENTATION.md](END_TO_END_FLOW_DOCUMENTATION.md)** - Complete request flow with diagrams
+- **[ARCHITECTURE.md](ARCHITECTURE.md)** - System architecture details
+- **[TRIP_RECOMMENDATIONS_GUIDE.md](TRIP_RECOMMENDATIONS_GUIDE.md)** - Trip planning tool guide
+- **[VICTORIALOGS_GUIDE.md](VICTORIALOGS_GUIDE.md)** - VictoriaLogs integration guide
+- **[VICTORIALOGS_QUERIES.md](VICTORIALOGS_QUERIES.md)** - LogsQL query examples
+
+## 🐛 Troubleshooting
+
+### Databases not connecting
+```bash
+docker-compose down -v
+docker-compose up -d
+# Wait 30 seconds for initialization
+python src/db_utils.py
+```
+
+### Port already in use
+```bash
+# Find and kill process on port (e.g., 8000)
+lsof -ti:8000 | xargs kill -9
+```
+
+### Frontend build errors
+```bash
+cd frontend-new
+rm -rf node_modules package-lock.json
+npm install
+```
+
+### Agent not responding
+- Check `.env` file has valid `GOOGLE_API_KEY`
+- Verify all databases are running: `docker-compose ps`
+- Check agent logs in terminal for errors
+
+## 🤝 Contributing
+
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Test with `npm run dev:all`
+5. Submit a pull request
+
+## 📄 License
+
+MIT License - see LICENSE file for details
+
+## 🙏 Acknowledgments
+
+- **Google Generative AI** - Gemini LLM
+- **CopilotKit** - AG-UI framework
+- **A2A SDK** - Agent-to-agent communication
+- **FastMCP** - Model Context Protocol implementation
+- **OpenWeather** - Weather API
+- **Neo4j**, **PostgreSQL**, **VictoriaLogs** - Data layer
